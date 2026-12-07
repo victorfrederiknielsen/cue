@@ -49,8 +49,6 @@ func (m model) View() string {
 			body = m.viewStats()
 		case scRuns:
 			body = m.viewRuns()
-		case scInit:
-			body = m.viewInit()
 		case scSettings:
 			body = m.viewSettings()
 		case scCard:
@@ -227,8 +225,6 @@ func barWidth(acts, nav []key) int {
 
 func (m model) baseKeys() (acts, nav []key) {
 	switch m.screen {
-	case scInit:
-		return m.initKeys()
 	case scSettings:
 		return m.settingsKeys()
 	case scCard:
@@ -483,8 +479,6 @@ func (m model) escLabel() string {
 			return "inbox"
 		case scJob:
 			return m.job
-		case scInit:
-			return "init"
 		case scRuns:
 			return "runs"
 		}
@@ -2104,7 +2098,6 @@ func helpText() string {
   v         card of the job: items, run, pass, limits, hand-over (f: full, esc: back)
   ,         settings: change a value in a job or config file (⏎ change, del clear, z undo)
   D         delete the job (asks for its name)
-  I         init: audit a repository, then review, write (w), decline (d), or restore (z) jobs
   T         take over a running run: stop it and open its session
   s         stats: cost, tokens, refusals by job, item, day, run
   f         the period of the stats: 30, 7, 90 days, or all

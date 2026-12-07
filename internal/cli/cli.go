@@ -158,12 +158,7 @@ func Main(args []string) int {
 	case "validate":
 		return cmdValidate(rest, asJSON)
 	case "init":
-		if len(rest) > 0 && isRepoArg(rest[0]) {
-			return cmdInitRepo(rest, asJSON)
-		}
 		return cmdInit(rest)
-	case "mark":
-		return cmdMark(rest)
 	case "gate":
 		return cmdGate(rest)
 	case "job":

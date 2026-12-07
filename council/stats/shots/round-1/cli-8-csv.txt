@@ -1,6 +1,0 @@
-$ cue stats --by job --csv
-job,runs,failed,cost,cost_per_run,startup_cost,refused,share_of_cost
-board-build,57,10,15.4586,0.2712,7.5472,78,0.5771
-board-review,51,0,10.8252,0.2123,6.1094,7,0.4041
-board-groom,37,0,0.4692,0.0127,0.285,28,0.0175
-cue-canary,3,0,0.0337,0.0112,0.0163,8,0.0013

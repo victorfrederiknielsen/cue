@@ -1,8 +1,0 @@
-$ cue stats item:card:0002 --by run
-RUN    JOB           KEY        STARTED  KIND    STATUS   TOOK   COST  REFUSED
-r87qp  board-review  card:0002  4 Nov    run     done      13s  $0.15        0
-rfzrb  board-review  card:0002  4 Nov    reply   done      25s  $0.10        1
-rh3s7  board-review  card:0002  4 Nov    run     done      19s  $0.17        0
-axb5w  board-build   card:0002  4 Nov    attach  done      44s  $0.00        0
-rzhbe  board-build   card:0002  4 Nov    run     done    1m12s  $0.37        1
-rrn3d  board-groom   card:0002  4 Nov    run     done      33s  $0.01        2

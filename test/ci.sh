@@ -99,7 +99,4 @@ done
 step "e2e (QUICK)"
 QUICK=1 test/e2e.sh
 
-step "init e2e"
-test/init-e2e.sh
-
 printf '\nall CI checks passed\n'

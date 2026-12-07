@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                    ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Stats  board-build › by [item] day run                                                          last 30 days
+ $19.49 in 72 runs · start-up 49% of the cost · 11 failed · 93 refused
+ cost a day  ▁▂▁▂·▂▁▄▅▁▁··▃▂█·▁··▁▂▂▁▄▄·▁▂▄ max $2.42 · 21 Oct
+
+   KEY          TITLE                                              RUNS  RETRIES     COST  TO DONE  REFUSED
+ ✓ sample:0127  Count the open questions per column                   2        1    $0.59    6m25s        3
+▌✓ sample:0114  Export the board as Markdown                          2        1    $0.58   18m23s        6   
+ ✓ sample:0117  Show who moved a card                                 2        1    $0.58    8m38s        3
+ ✓ sample:0149  Export the board as Markdown                          2        0    $0.56    8m01s        0
+ ✓ sample:0124  Highlight cards that wait for an answer               2        1    $0.55   12m19s        6
+ ✓ sample:0139  Show blocked cards                                    2        1    $0.55   11m20s        8
+ ✓ sample:0152  Show who moved a card                                 2        1    $0.55   18m48s        5
+ ✓ sample:0138  Limit the work in progress per column                 2        1    $0.52    5m16s        7
+ ✓ sample:0146  Sort cards by age                                     1        0    $0.52    3m11s        2
+ ✓ card:0001    Board TUI lists the columns and their cards           4        1    $0.52    4m08s        1
+ ✓ sample:0150  Persist the selection across reloads                  2        1    $0.50   15m48s        3
+ ✓ sample:0145  Keyboard help overlay                                 1        0    $0.50    2m41s        2
+ ✓ sample:0136  Card templates                                        2        1    $0.49   10m35s        3
+ ✓ sample:0128  Show the build log of a card                          2        1    $0.49    7m15s        2
+ ✓ sample:0137  Attach screenshots to a card                          2        1    $0.47   14m48s        9
+ ✓ sample:0155  Mouse support for moving cards                        2        0    $0.45    9m30s        0
+   ↓ 31 more
+ Export the board as Markdown
+ sample:0114 · in board-build: done in 18m23s, 1 retry · whole item: $0.78 · first checked 6 Oct
+   board-groom     $0.01  ✓
+   board-build     $0.58  ✗ ✓
+   board-review    $0.19  ✓
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] runs  [tab] by day     f period  / filter  esc by job  ? keys

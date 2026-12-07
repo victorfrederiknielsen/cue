@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                    ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Stats  by job item day [run]  board-build › sample:0147                                         last 30 days
+ $0.60 in 2 runs · 1 failed · 5 refused · start-up 58% of the cost
+ cost a day  ····························█· max $0.60 · 3 Nov
+
+   RUN    JOB          STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED
+▌✓ sqbr7  board-build  35h ago  run      2m32s   $0.45     49.9k    4.6k        1                             
+ ✗ spvic  board-build  35h ago  run      1m09s   $0.15     36.9k     547        4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Filter cards by label
+ run sqbr7 · board-build · 3 Nov 07:46 · sonnet-5-5
+   start-up 49.9k ($0.20) · cache read 368.8k · output 4.6k · 12 turns · 12 tool calls
+   denied  Bash git commit -S -m 'card done'
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] open run  [tab] by job  [f] last 7 days     / filter  esc by item  ? keys

@@ -1,0 +1,38 @@
+$ cue stats --since 30d
+RUN    JOB           KIND   STATUS   KEY        STARTED       TOOK    COST  CACHE_W  CACHE_R    OUT TURNS TOOLS REFUSED
+r9t2d  board-build   run    done     card:0001  Nov 03 14:06   54s   $0.31    50.1k   348.8k   7.8k    19    23       1
+rv4yw  board-build   run    done     card:0001  Nov 03 14:06   22s   $0.20    41.0k   180.2k   4.1k    11    13       0
+r3fnj  board-review  run    done     card:0001  Nov 03 14:06   19s   $0.18    38.2k   160.4k   3.9k     9    10       0
+rqyuf  board-review  reply  done     card:0001  Nov 03 14:06   13s   $0.22    12.4k   301.0k   5.0k     7     5       0
+rzhbe  board-build   run    done     card:0002  Nov 03 14:06    1m   $0.37    52.3k   420.1k   8.8k    24    24       1
+axb5w  board-build   attach done     card:0002  Nov 03 14:06   44s   $0.09     4.1k   210.7k   1.2k     4     3       0
+rh3s7  board-review  run    done     card:0002  Nov 03 14:06   19s   $0.17    37.9k   150.9k   3.6k     8     7       0
+s4k2m  board-build   run    failed   card:0019  Nov 03 14:06    2m   $0.00    38.0k        0   0.4k     2     1       3
+s7p3q  board-groom   run    done     card:0020  Nov 03 14:06   31s   $0.01    35.4k    12.0k   0.6k     3    11       2
+s8n2x  board-review  run    done     card:0018  Nov 03 14:06   24s   $0.21    39.0k   190.2k   4.4k    10     9       0
+s2m9c  board-build   run    done     card:0018  Nov 03 14:06    1m   $0.33    48.7k   380.5k   7.1k    21    22       0
+s6h4w  board-groom   run    done     card:0019  Nov 03 14:06   28s   $0.01    35.1k    10.2k   0.5k     3    12       1
+…
+212 runs · $41.27 · 9 failed · 38 refusals · start-up 8.1M cache tokens (34% of the cost)
+
+$ cue stats --by item job:board-build
+KEY        TITLE                                    RUNS TRIES    COST  TO_DONE REFUSED
+card:0002  Move cards between columns with keys        6     2   $0.71     open       2
+card:0001  Board TUI lists the columns and their c…    7     1   $1.12      26m       1
+card:0019  Archive cards older than a week             5     3   $0.94     open       6
+card:0018  Search cards by title                       3     0   $0.55       4h       0
+card:0017  Show the column counts in the header        3     0   $0.49       2h       0
+
+$ cue stats --by job
+JOB            RUNS FAILED     COST PER_RUN START-UP REFUSED
+board-build      71      5   $22.10   $0.31    40.2k      21
+board-review     68      3   $15.60   $0.23    38.9k      12
+board-groom      73      1    $3.57   $0.05    35.1k       5
+
+$ cue stats --by day --since 7d
+DAY     RUNS  FAILED    COST  REFUSED
+Oct 28    11       0   $2.40        3
+…
+
+$ cue stats --json | head -1
+{"run":"r9t2d","job":"board-build","kind":"run","status":"done","key":"card:0001","started":"2026-11-03T14:06:49+01:00","seconds":54,"cost":0.3137,"cache_write":50099,"cache_read":348822,"output":7836,"turns":19,"tools":23,"refusals":1}

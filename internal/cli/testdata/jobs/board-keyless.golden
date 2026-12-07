@@ -1,0 +1,6 @@
+dev-cue · its items have no key, so cue cannot group them into tasks.
+The gate of each stage sets the key of its items. 14 items in 6 jobs.
+
+WAITS FOR YOU
+KIND      TASK  STAGE       WHAT                       AGE  ACTION
+question  —     council-ux  Which tab owns the board?  12m  cue reply run:rk2m1

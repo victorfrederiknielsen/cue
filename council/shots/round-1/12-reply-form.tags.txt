@@ -1,0 +1,32 @@
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+            {dim:╭────────────────────────────────────────────────────────────────────────────────────╮}            
+            {dim:│} {bold:Reply to run:refj2 · one resume carries every answer}                               {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:item:ij6e6 pr:acme/web#1202:opened-ask — Approve with the open nit on line …}       {dim:│}            
+            {dim:│} ›                                                                                  {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:message (optional, for the whole run)}                                              {dim:│}            
+            {dim:│} ›                                                                                  {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:[↑↓] move between fields  [ctrl+s] send  [esc] cancel}                              {dim:│}            
+            {dim:╰────────────────────────────────────────────────────────────────────────────────────╯}            
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              

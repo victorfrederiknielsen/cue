@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red,bold:▲ claude-code unhealthy}                                                           {amber:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}{dim:  1 of 4}{dim:  filter }{bold:acme/api}
+
+ {dim:  KIND          JOB         WHAT                                                                        AGE}
+{bg:selbg:▌}{red,bg:selbg:!}{bg:selbg: stuck         review-prs  the PR is a draft                                                         }{c250,bg:selbg:  15s}  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:WIP: rate limits}
+ {dim:item iqpen · pr:acme/api#88:opened-fail · last run r29uw · 1 try · 15s ago}
+   {red:!} the PR is a draft
+{dim:cue does not retry it by itself}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [⏎] open run     {dim:/ filter}  {dim:esc clear filter}  {dim:? keys}

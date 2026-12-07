@@ -1,0 +1,15 @@
+dev-cue · 6 tasks · 3 wait for you · 2 in flight · 1 done today
+
+WAITS FOR YOU
+KIND      TASK    STAGE        WHAT                         AGE  ACTION
+stuck     CUE-33  spec-draft   gate failed 3 times          3h   cue retry item:p3x9a
+merge     CUE-37  council-prd  PR #212 ready · seen 4m ago  2h   https://github.com/o/cue/pull/212
+question  CUE-41  council-ux   Which tab owns the board?    12m  cue reply run:rk2m1
+
+IN FLIGHT
+TASK    STAGE          STATUS   RUN    PR    AGE  TITLE
+CUE-39  council-ux +1  running  rfbr7  #231  12m  A board of tasks and what waits for you
+CUE-40  triage         ready    —      —     3m   Retry a gate from the inbox
+
+DONE IN THE LAST 24H
+CUE-30  build  done  —  #201  4h  Settings for one job

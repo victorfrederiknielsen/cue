@@ -1,0 +1,50 @@
+# Merges each open PR that the code rules and Jev do not find clearly broken or dangerous, while
+# you are away. The job has one gate and no run: every check merges at most one PR with a merge
+# commit, and comments on the PR with the question, the score, the threshold, the decision, and
+# the head SHA. A PR from a fork, a PR that changes a path on the deny list, a PR with no
+# green CI, and a PR without a writer's approval of its head (or the review bot's, see
+# review_bot_id) never merges. A review that requests changes stops the merge. The job is paused after install: cue resume job:auto-merge turns it on,
+# cue pause job:auto-merge turns it off.
+# Spec: docs/specs/cue-14.md. Install: contrib/dev-cue/install.sh auto-merge, then cue validate,
+# cue check, cue resume.
+#
+# Needs: node 22.18 or later in config.yaml's path, and two gate secrets in
+# ~/.config/cue/config.yaml: CUE_DEV_TOKEN (the same as the build job, with Pull requests: write
+# and Contents: write) and TYPESAFE_API_KEY (as in CUE-12).
+# See contrib/dev-cue/README.md, "Merge while away".
+version: 1
+description: "Merges each open PR that is not clearly broken or dangerous, while you are away. Paused by default."
+# The job starts no run. LoadFile needs a skill or the exec harness, so the job names the exec
+# harness. The command never runs.
+harness: exec
+command: ["true"]
+vars:
+  repo: victorfrederiknielsen/cue
+  branch: main
+  # The App ID that app-token.sh uses, the same as app_id in build.yaml. Without it, the job
+  # merges nothing.
+  app_id: "5643240"
+  # The user ID of vic-cue-review[bot], whose approval counts like a writer's on a build PR. The
+  # same value is in review.yaml and build.yaml. Empty means that only a writer's approval counts.
+  review_bot_id: "354188639"
+cwd: ~/.local/share/cue-dev
+
+# A pull request, a review, or a finished CI run starts a check through the forwarder
+# (webhooks.forward in config.yaml). One merge for each check means that a queue drains one PR
+# for each check, so the sweep is short.
+trigger:
+  every: 5m
+  webhook:
+    secret: github-hook
+    signature: github
+    events: [pull_request, pull_request_review, check_suite]
+gate:
+  # check lists the open PRs, applies the code rules, asks Jev, comments, and merges.
+  file: auto-merge.gate.ts
+  timeout: 2m
+  env: [CUE_DEV_TOKEN, TYPESAFE_API_KEY]
+  hosts: [api.github.com, api.typesafe.ai]
+
+limit:
+  max_runs: 1
+  max_items: 1

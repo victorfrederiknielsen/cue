@@ -1,0 +1,20 @@
+$ cue stats 
+last 30 days · $26.79 in 148 runs · $0.89 a day · 10 failed · 121 refused
+cost a day  ▁▁▁▁··▄▃▁▄▅····█▂·▁··▁▁▁▃··▁▅▄  max $3.84 · 21 Oct
+start-up    52% of the cost: 4.9M tokens written to the cache before any work
+
+JOB           RUNS  FAILED    COST  PER RUN  START-UP  REFUSED  SHARE
+board-build     57      10  $15.46    $0.27       49%       78  58% ████▋
+board-review    51       0  $10.83    $0.21       56%        7  40% ███▎
+board-groom     37       0   $0.47    $0.01       61%       28   2% ▏
+cue-canary       3       0   $0.03    $0.01       48%        8   0%
+
+KEY          TITLE                                         COST  RUNS  TO DONE
+sample:0147  Filter cards by label                        $0.99     4     open
+sample:0129  Pin a card to the top                        $0.94     5    1h20m
+card:0001    Board TUI lists the columns and their cards  $0.89     8   10m33s
+sample:0125  Collapse empty columns                       $0.88     4   22m12s
+sample:0142  Show the column counts in the header         $0.88     3   25m01s
+and 32 more items
+
+--by run|item|job|day · --wide · --json · --csv

@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ review-prs    Runs   [Items]   Gate log   
+
+ ITEM   STATUS    SOURCE                       RUN    TRIES
+▌i9etw  question  pr:acme/web#1202:opened-ask  reh97  0 tries                                                 
+ iwusz  stuck     pr:acme/api#88:opened-fail   reh97  1 try
+ iueyc  done      pr:acme/api#90:opened        reh97  0 tries
+ igj68  done      pr:acme/web#1201:opened      reh97  0 tries
+
+ item i9etw · pr:acme/web#1202:opened-ask · Refactor auth middleware
+ ? Approve with the open nit on line 42?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+one reply answers every question of the run and resumes it
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [d] dismiss     tab next tab  / filter  esc back  ? keys

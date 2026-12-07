@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rynvc}{dim: · }qa-stream                                                                         {blue:⠸} {blue:running}{dim: · 11m}
+ {blue:⠸} QA deploy-7: 0010, 0011                                                                 {dim:deploy:9c1e07d2aa41}
+
+  {dim:Message}    {bold:[}{bold:Tools 315 · }{red,bold:20 refused}{bold:]}   {dim:  filter }{bold:refused}
+ {dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bg:selbg:▌}{red,bg:selbg:✗} {c250,bg:selbg:22:09:50  }{red,bg:selbg:browser evaluate  }{bg:selbg:() => location.href                                                            }
+ {red:✗} {dim:22:10:24  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:10:59  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:11:34  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:12:06  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:12:41  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:13:16  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:13:50  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:14:23  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:14:57  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:15:32  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:16:07  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:16:39  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:17:14  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:17:48  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:18:23  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:18:56  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:19:30  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:20:05  }{red:browser evaluate  }() => location.href
+ {red:✗} {dim:22:20:39  }{red:browser evaluate  }() => location.href
+ {red:✗ refused}{dim: · rule mcp}
+   MCP tool mcp__playwright__browser_evaluate is not in the policy
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[T] take over}  [x] cancel     {dim:tab message}  {dim:j/k move}  {dim:/ filter}  {dim:esc clear filter}  {dim:? keys}

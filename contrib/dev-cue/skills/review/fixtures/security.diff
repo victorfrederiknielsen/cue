@@ -1,0 +1,11 @@
+diff --git a/contrib/dev-cue/review.yaml b/contrib/dev-cue/review.yaml
+--- a/contrib/dev-cue/review.yaml
++++ b/contrib/dev-cue/review.yaml
+@@ -20,5 +20,7 @@ policy:
+     - "cat"
+     - "grep"
+     - "git diff"
++    - "go test"
++    - "curl"
+   skills: [review]
+

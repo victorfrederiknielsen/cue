@@ -1,0 +1,24 @@
+{bold:cue}{dim:  3 jobs}                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{dim:job} {dim:item} {bold:[day]} {dim:run}                                      {dim:last 30 days}
+ {bold:$26.79} in 148 runs{dim: · }10 failed{dim: · }121 refused{dim: · }start-up 52% of the cost
+ {dim:cost a day}  ▁▁▁▁{dim:·}{dim:·}▄▃▁▄▅{dim:·}{dim:·}{dim:·}{dim:·}█▂{dim:·}▁{dim:·}{dim:·}▁▁▁▃{dim:·}{dim:·}▁▅▄{dim: max $3.84 · 21 Oct}
+
+ {dim:  DAY         RUNS  FAILED     COST  START-UP  REFUSED}
+{bg:selbg:▌  Wed 4 Nov     22       0    $2.37       48%       19  █████████████          }
+   Tue 3 Nov     11       1    $2.43       48%        6  █████████████▎
+   Mon 2 Nov      4       0    $0.72       55%        1  ████
+   Fri 30 Oct     7       0    $1.74       38%        1  █████████▌
+   Thu 29 Oct     3       0    $0.77       39%        1  ████▎
+   Wed 28 Oct     3       0    $0.70       50%        3  ███▉
+   Tue 27 Oct     4       0    $0.78       48%        0  ████▎
+   Sat 24 Oct     3       0    $0.64       51%        4  ███▌
+   Thu 22 Oct     7       0    $1.36       52%        5  ███████▌
+   {dim:↓ 10 more}
+ {bold:Wednesday 4 November}
+ {dim:22 runs · $2.37 · 443.1k start-up tokens}
+   board-review $1.03{dim: · }board-build $1.27{dim: · }board-groom $0.04{dim: · }cue-canary
+   $0.03
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] runs}  [tab] by run  [f] last 7 days     {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

@@ -1,0 +1,22 @@
+# The Settings screen (CUE-20), on a sample daemon with its own CUE_HOME and CUE_CONFIG
+# (test/jobs-fixture.sh or test/demo.sh). The script reads the job files and config.yaml of
+# that sample, and changes nothing unless you add a "key enter" after the value.
+#   CUE_DRIVE_SCRIPT=test/drive/settings.txt CUE_DRIVE_OUT=/tmp/cue-settings/shots go test ./internal/tui -run TestDrive
+
+size 80 24
+# The TUI opens on the inbox when something waits: go back to the Jobs tab.
+key esc
+# The Job tab of the selected job.
+key ,
+shot job-tab-80x24
+# The edit form with a value that fails the check.
+key enter
+type 10x
+key enter
+shot edit-form-invalid-80x24
+key esc
+# The Global tab.
+key tab
+shot global-tab-80x24
+size 100 30
+shot global-tab-100x30

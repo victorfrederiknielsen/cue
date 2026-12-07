@@ -1,0 +1,24 @@
+[1mcue[0m[38;5;244m  9 jobs[0m                                                          [38;5;244minbox empty[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────[0m
+ [1mauto-merge › settings[0m        [1m[Job][0m  [38;5;244m Lifecycle [0m   Global 
+
+ [38;5;244m  SETTING          VALUE                 FROM[0m
+   limit.max_runs   1                     job
+   trigger.every    5m                    job
+   [38;5;244mMerge without a person[0m
+   plan             never                 [38;5;244mdefault[0m
+   prd              never                 [38;5;244mdefault[0m
+   ux               never                 [38;5;244mdefault[0m
+   engineering      never                 [38;5;244mdefault[0m
+[48;5;236m▌  spec             never                 [38;5;250mdefault[0m[48;5;236m                               [0m
+   [38;5;244m↓ 3 more[0m
+ [1mChange spec of job:auto-merge[0m
+   never      [38;5;244mcue never merges it; you merge it in GitHub[0m
+ [1m› approved   [0mmerges after a writer approves; checks pass; no open decision
+   checks     [38;5;244mmerges when checks pass and no decision is open; no approval[0m
+ [38;5;244meffect: [0m#144 CUE-37 [38;5;179mstill waits: 1 open decision[0m
+         #139 CUE-35 [38;5;114mmerges at the next check after you approve it[0m
+ [38;5;244mwrites auto-merge.yaml[0m
+[38;5;244m[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────[0m
+[1m[↑↓] pick[0m  [⏎] save  [esc] cancel     

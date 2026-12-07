@@ -1,0 +1,59 @@
+# The rows that widen a run (CUE-20.3), on a sample daemon with its own CUE_HOME and CUE_CONFIG
+# (test/jobs-fixture.sh or test/demo.sh). The script opens forms and a confirm, and saves nothing:
+# it never sends ctrl+s on a good value, and it never types the right name.
+#   CUE_DRIVE_SCRIPT=test/drive/widen.txt CUE_DRIVE_OUT=/tmp/cue-settings/shots go test ./internal/tui -run TestDrive
+#
+# The script assumes a job with a policy that has no entry under read and write, so that the third
+# input of the policy form is the first input of the commands group. Change the number of tab keys
+# for another sample.
+
+size 80 24
+# The TUI opens on the inbox when something waits: go back to the Jobs tab.
+key esc
+# The Job tab of the selected job, with the cursor on the policy row (15 rows down).
+key ,
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+key j
+shot job-tab-widens-80x24
+
+# The policy form, with an entry that the loader refuses. The words show under the entries.
+key enter
+shot policy-form-80x24
+key tab
+key tab
+type gh
+key ctrl+s
+shot policy-form-failing-entry-80x24
+key esc
+
+# The cwd row always widens. A wrong name keeps the confirm open, and esc goes back to the edit.
+key j
+key enter
+type /tmp
+key enter
+shot widen-confirm-80x24
+type wrong-name
+key enter
+shot widen-confirm-wrong-name-80x24
+key esc
+shot edit-form-after-esc-80x24
+key esc
+
+# The Lifecycle tab of a job that a lifecycle lists: tab moves to it, and the cwd row is there.
+key tab
+shot lifecycle-tab-80x24
+size 100 30
+shot lifecycle-tab-100x30

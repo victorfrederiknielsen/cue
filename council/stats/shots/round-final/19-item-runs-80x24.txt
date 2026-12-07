@@ -1,0 +1,24 @@
+cue  3 jobs                                                      ◆ 2 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ Stats  board-build › sample:0127 › runs                           last 30 days
+ $0.59 in 2 runs · start-up 57% of the cost · 1 failed · 3 refused
+ cost a day  all on 14 Oct
+
+   RUN    STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED
+▌✓ s4gaz  21d ago  run      2m12s   $0.39     34.5k    5.3k        0            
+ ✗ s8d2j  21d ago  run      1m30s   $0.20     49.5k     433        3
+
+
+
+
+
+
+
+
+
+ Count the open questions per column
+ run s4gaz · board-build · 14 Oct 05:56 · sonnet-5-5
+   start-up 34.5k ($0.14) · output 5.3k · 16 turns · 20 tool calls
+
+────────────────────────────────────────────────────────────────────────────────
+[⏎] open run     f period  / filter  esc by item  ? keys

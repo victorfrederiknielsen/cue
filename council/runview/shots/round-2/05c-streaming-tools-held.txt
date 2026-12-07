@@ -1,0 +1,32 @@
+cue  6 jobs · 1/4 running                                                                      ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rynvc · qa-stream                                                                          ⠇ running · 8m
+ ⠇ QA deploy-7: 0010, 0011                                                                 deploy:9c1e07d2aa41
+
+  Message    [Tools 223 · 14 refused]
+ ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   ↑ 199 more
+   22:16:43  browser snapshot  
+   22:16:47  browser navigate  http://127.0.0.1:7471/card/9003
+   22:16:49  browser snapshot  
+   22:16:51  browser navigate  http://127.0.0.1:7471/card/9004
+   22:16:54  browser snapshot  
+   22:16:56  browser navigate  http://127.0.0.1:7471/card/9005
+   22:16:58  browser snapshot  
+   22:17:00  browser navigate  http://127.0.0.1:7471/card/9000
+   22:17:02  browser snapshot  
+   22:17:06  browser navigate  http://127.0.0.1:7471/card/9001
+   22:17:08  browser snapshot  
+   22:17:10  browser navigate  http://127.0.0.1:7471/card/9002
+   22:17:12  browser snapshot  
+ ✗ 22:17:14  browser evaluate  () => location.href
+   22:17:16  browser navigate  http://127.0.0.1:7471/card/9003
+   22:17:18  browser snapshot  
+   22:17:20  browser navigate  http://127.0.0.1:7471/card/9004
+   22:17:22  browser snapshot  
+▌  22:17:26  browser navigate  http://127.0.0.1:7471/card/9005                                                
+   ↓ 5 more
+   mcp__playwright__browser_navigate · http://127.0.0.1:7471/card/9005
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[T] take over  [x] cancel     tab message  j/k move  esc back  ? keys

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND         JOB            WHAT}
+{bg:selbg:▌}{amber,bg:selbg:?} {amber,bg:selbg:question}{bg:selbg:     review-prs     Approve with the open nit on line 42?                                          }
+ {red:!} {red:stuck}        triage-issues  the run ended without reporting this item
+ {red:!} {red:stuck}        review-prs     the PR is a draft
+ {red:✗} {red:invalid}      broken         policy.commands "curl" sends data off this machine; move it to policy.egress; …
+
+ {dim:run reh97 asked · 17:55}
+  {dim:pr:acme/web#1202:opened-ask}
+  {amber:? }Approve with the open nit on line 42?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:one reply answers every question of the run and resumes it}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open run  [d] dismiss     {dim:/ filter}  {dim:esc back}  {dim:? keys}

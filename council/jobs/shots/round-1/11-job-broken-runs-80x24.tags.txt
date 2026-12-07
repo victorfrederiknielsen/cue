@@ -1,0 +1,24 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}{dim: · 1 queued}                             {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:broken}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  {dim: Spec }  
+
+ {dim:      WHEN  WHAT                                        STATUS     TOOK     CO…}
+{bg:selbg:▌}{red,bg:selbg:✗} {c250,bg:selbg: 26s ago}{bg:selbg:  manual run                                  }{red,bg:selbg:failed}    {c250,bg:selbg:   2s}  {c250,bg:selbg:  $0.…}
+ {red:✗} {dim: 30s ago}  manual run                                  {red:failed}    {dim:   2s}  {dim:  $0.…}
+ {red:✗} {dim: 49s ago}  Show the move count on the card page        {red:failed}    {dim:   1s}  {dim:  $0.…}
+
+
+
+
+
+
+
+
+
+ {bold:manual run}
+ {dim:run rcb5d · broken · started 22:48 · took 2s · $0.09}
+   {red:✗ }The build of card 0010 failed: TestServeMove expects 303 and gets 500,
+   because bin/board is not on the test's PATH.
+{dim:retry puts its unfinished items back to ready}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [⏎] open  [a] attach     {dim:tab next tab}  {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

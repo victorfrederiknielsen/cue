@@ -1,0 +1,24 @@
+cue  6 jobs · 1/4 running · 1 queued                             ◆ 5 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+   JOB        TRIGGER   STATE               TODAY
+ ● ask        every 1h  next in 59m         $0.21
+ ● ask-open   every 1h  next in 59m         $0.10
+▌▲ broken     every 1h  failures hold       $0.27                               
+ ● guarded    every 1h  next in 59m         $0.25
+ ● qa-long    every 1h  next in 59m         $0.62
+ ⠧ qa-stream  every 1h  running · 1 queued  $0.00
+
+
+
+
+
+
+ broken
+ every 1h · command gate · last check 51s ago · normal priority
+   ▲ failures hold: 3 failed runs in a row; last: The build of card 0010
+   failed: TestServeMove expects 303 and gets 500, because bin/board is not on
+   the test's PATH.
+   51s ago   items   1 item
+cue stopped the job; clearing the hold keeps your own pause
+────────────────────────────────────────────────────────────────────────────────
+[h] clear hold  [e] edit  [⏎] open     i inbox  s stats  N new  ? keys  q quit

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:2/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rjqzm}{dim: · }ask-open                                              {amber:?} {amber:waits for you}{dim: · took 2s · $0.10 · 37s ago}
+ {amber:?} QA deploy-8: 0011                                                                       {dim:deploy:d41f0a9b7c22}
+
+ {bold:[}{bold:Message}{bold:]}    {dim:Tools 7}
+ {dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+  {amber:? }{amber:Every move button on the QA copy answers 500 with the body 'move 9005 review:'. The copy has no}
+{amber:    bin/board, which the app runs to move a card. Should the gate copy bin/board into the QA folder,}
+{amber:    then I retest?}
+
+  {dim:──────────────────────────────────────────} {dim:3 tool calls} {dim:──────────────────────────────────────────}
+
+  I'm QA-ing deploy-6. Every move button answers 500, so I'll check whether the copy is complete.
+
+  {dim:──────────────────────────────────────────} {dim:4 tool calls} {dim:──────────────────────────────────────────}
+
+  I could not test card moves, so I filed no cards and asked you a question instead. Every move
+  button on the QA copy returns 500 with the body {c73:move 9005 review:}, and the card stays in {c73:ready}.
+
+  The cause looks like the QA copy, not the deploy: {c73:.qa/b38facf95040} has no {c73:bin/board}.
+
+
+
+
+
+
+
+
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [d] dismiss  [L] log     {dim:tab tools}  {dim:j/k scroll}  {dim:esc back}  {dim:? keys}

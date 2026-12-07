@@ -1,0 +1,204 @@
+<title>cue init council</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a single reading column of council minutes; standings first, then meetings newest first. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #1b2129; --muted: #5d6875; --line: #dde1e7;
+  --accent: #0f7f86; --accent-soft: #e2f2f2; --win: #a86a00; --win-soft: #fbf0d9;
+  --m-priya: #2a6fdb; --m-kenji: #8a4fd1; --m-ada: #c2410c; --m-mara: #0f8a5f; --m-rosa: #b0336e;
+  --f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161b; --surface: #1a2027; --fg: #e3e8ee; --muted: #97a2ae; --line: #2c343e;
+  --accent: #4cc2c4; --accent-soft: #173235; --win: #f0b54a; --win-soft: #3a2e14;
+  --m-priya: #6aa1f4; --m-kenji: #b48cf0; --m-ada: #f28b5b; --m-mara: #4fcf98; --m-rosa: #ee7bb0;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161b; --surface: #1a2027; --fg: #e3e8ee; --muted: #97a2ae; --line: #2c343e;
+  --accent: #4cc2c4; --accent-soft: #173235; --win: #f0b54a; --win-soft: #3a2e14;
+  --m-priya: #6aa1f4; --m-kenji: #b48cf0; --m-ada: #f28b5b; --m-mara: #4fcf98; --m-rosa: #ee7bb0;
+  color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 var(--f-body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+.eyebrow { font: 600 0.72rem/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+header { display: grid; gap: 14px; }
+.lede { max-width: 66ch; color: var(--muted); margin: 0; }
+.status { display: inline-flex; gap: 8px; align-items: center; justify-self: start; padding: 6px 12px;
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 0.85rem var(--f-mono); }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.members { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.member { display: grid; gap: 2px; padding: 10px 12px; border-left: 3px solid var(--c); background: var(--surface); border-radius: 4px; }
+.member b { font-family: var(--f-display); font-weight: 500; }
+.member span { color: var(--muted); font-size: 0.88rem; }
+section { display: grid; gap: 16px; min-width: 0; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; display: grid; gap: 14px; min-width: 0; }
+.winner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pill { font: 600 0.78rem var(--f-mono); padding: 3px 9px; border-radius: 999px; background: var(--win-soft); color: var(--win); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.95rem; }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font: 600 0.72rem var(--f-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+tr.is-win td { background: var(--win-soft); }
+td .dot, .tab .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 7px; }
+.cell { position: relative; }
+.bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); opacity: 0.55; vertical-align: middle; margin-left: 6px; }
+.total { font-weight: 600; }
+.votes { color: var(--win); font-weight: 600; }
+.note { color: var(--muted); font-size: 0.92rem; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font: 11px var(--f-mono); }
+details.problem > summary { cursor: pointer; font-family: var(--f-display); font-weight: 500; }
+.meeting { display: grid; gap: 12px; }
+.meeting .chair { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { font: 600 0.85rem var(--f-body); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: transparent; color: var(--fg); cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--surface); border-color: var(--c); box-shadow: inset 0 -2px 0 var(--c); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.md { min-width: 0; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3 { font-size: 1.05rem; margin: 1.1em 0 0.4em; }
+.md p, .md li { max-width: 72ch; }
+.md code { font: 0.86em var(--f-mono); background: var(--accent-soft); color: var(--accent); padding: 1px 4px; border-radius: 3px; }
+.md pre { overflow-x: auto; background: var(--bg); border: 1px solid var(--line); padding: 12px; border-radius: 6px; }
+.md pre code { background: none; color: var(--fg); padding: 0; }
+.md table th, .md table td { text-align: left; white-space: normal; }
+.empty { color: var(--muted); font-style: italic; }
+@media (prefers-reduced-motion: no-preference) { .tab { transition: background .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">cue · design council · council/init</div>
+    <h1>cue init council</h1>
+    <p class="lede">Five members design an init process for cue. An LLM audits a GitHub repository from ideation to production and suggests skills and jobs; the user selects which jobs cue creates. The council frames the problem, then runs three iterations of independent designs, feedback, and a vote with scores in five categories.</p>
+    <div class="status" id="status"></div>
+    <div class="members" id="members"></div>
+  </header>
+  <section id="standings" hidden>
+    <div class="sec-head"><h2>Standings</h2><span class="eyebrow">mean score of 5 voters · 1 to 10</span></div>
+    <div class="card chart" id="trend" hidden></div>
+    <div id="iterations" style="display:grid;gap:16px"></div>
+  </section>
+  <section id="problem-sec" hidden>
+    <div class="sec-head"><h2>The problem</h2><span class="eyebrow">ratified in meeting 0</span></div>
+    <div class="card"><div class="md" id="problem"></div></div>
+  </section>
+  <section>
+    <div class="sec-head"><h2>Meetings</h2><span class="eyebrow">newest first</span></div>
+    <div id="meetings" style="display:grid;gap:28px"></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+const DATA = /*DATA*/null;
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, html) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html != null) e.innerHTML = html; return e; };
+const md = (t) => DOMPurify.sanitize(marked.parse(t || ""));
+const color = (id) => `var(--m-${id})`;
+const nameOf = (id) => (DATA.members.find((m) => m.id === id) || { name: id }).name;
+
+function tally(r) {
+  const designs = DATA.members.map((m) => m.id);
+  const rows = designs.map((d) => {
+    const cats = {};
+    for (const c of DATA.categories) {
+      const vals = Object.values(r.scores).map((s) => s[d] && s[d][c.key]).filter((v) => typeof v === "number");
+      cats[c.key] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    }
+    const total = Object.values(cats).reduce((a, b) => a + (b || 0), 0);
+    const votes = Object.values(r.votes).filter((v) => v === d).length;
+    return { d, cats, total, votes };
+  });
+  const win = [...rows].sort((a, b) => b.votes - a.votes || b.total - a.total)[0];
+  return { rows, win: win && win.d };
+}
+
+function renderStandings() {
+  if (!DATA.results.length) return;
+  $("#standings").hidden = false;
+  const box = $("#iterations");
+  const tallies = DATA.results.map((r) => ({ r, ...tally(r) }));
+  for (const t of [...tallies].reverse()) {
+    const card = el("div", { class: "card" });
+    const voters = Object.entries(t.r.votes).map(([v, d]) => `${nameOf(v)} → ${nameOf(d)}`).join(" · ");
+    card.append(el("div", { class: "winner" }, `<h3>Iteration ${t.r.iteration}</h3><span class="pill">winner: ${nameOf(t.win)}'s design</span>`));
+    const head = `<tr><th>Design</th>${DATA.categories.map((c) => `<th>${c.label}</th>`).join("")}<th>Total /50</th><th>Votes</th></tr>`;
+    const body = [...t.rows].sort((a, b) => b.votes - a.votes || b.total - a.total).map((row) =>
+      `<tr class="${row.d === t.win ? "is-win" : ""}" style="--c:${color(row.d)}"><td><span class="dot"></span>${nameOf(row.d)}</td>` +
+      DATA.categories.map((c) => { const v = row.cats[c.key]; return `<td class="cell">${v == null ? "–" : v.toFixed(1)}<span class="bar" style="width:${v ? v * 3 : 0}px"></span></td>`; }).join("") +
+      `<td class="total">${row.total.toFixed(1)}</td><td class="votes">${row.votes || ""}</td></tr>`).join("");
+    card.append(el("div", { class: "tablewrap" }, `<table><thead>${head}</thead><tbody>${body}</tbody></table>`));
+    card.append(el("div", { class: "note" }, `Votes: ${voters}`));
+    if (t.r.note) card.append(el("div", { class: "md" }, md(t.r.note)));
+    box.append(card);
+  }
+  if (tallies.length < 2) return;
+  const W = 640, H = 220, L = 44, R = 90, T = 16, B = 30;
+  const xs = (i) => L + (i * (W - L - R)) / (tallies.length - 1);
+  const ys = (v) => T + (H - T - B) * (1 - (v - 20) / 30);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total score of each member's design per iteration">`;
+  for (const v of [20, 30, 40, 50]) svg += `<line x1="${L}" x2="${W - R}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${ys(v) + 4}" text-anchor="end">${v}</text>`;
+  tallies.forEach((t, i) => (svg += `<text x="${xs(i)}" y="${H - 8}" text-anchor="middle">iteration ${t.r.iteration}</text>`));
+  for (const m of DATA.members) {
+    const pts = tallies.map((t, i) => [xs(i), ys(Math.max(20, t.rows.find((r) => r.d === m.id).total))]);
+    svg += `<polyline fill="none" stroke="${color(m.id)}" stroke-width="2" points="${pts.map((p) => p.join(",")).join(" ")}"/>`;
+    pts.forEach((p, i) => (svg += `<circle cx="${p[0]}" cy="${p[1]}" r="${tallies[i].win === m.id ? 6 : 3.5}" fill="${color(m.id)}"/>`));
+    const last = pts[pts.length - 1];
+    svg += `<text x="${last[0] + 10}" y="${last[1] + 4}" style="fill:${color(m.id)}">${m.name}</text>`;
+  }
+  svg += `</svg>`;
+  const trend = $("#trend");
+  trend.hidden = false;
+  trend.innerHTML = `<h3>Total score per design, by iteration</h3><p class="note" style="margin:0">The large dot marks the winning design of each iteration.</p>${svg}`;
+}
+
+function renderMeetings() {
+  const box = $("#meetings");
+  if (!DATA.meetings.length) { box.append(el("p", { class: "empty" }, "The council has not met yet.")); return; }
+  for (const m of [...DATA.meetings].reverse()) {
+    const sec = el("article", { class: "meeting", id: m.id });
+    sec.append(el("div", { class: "eyebrow" }, m.label));
+    sec.append(el("h3", {}, m.title));
+    if (m.chair) sec.append(el("div", { class: "md chair" }, md(m.chair)));
+    const ids = DATA.members.map((x) => x.id).filter((id) => m.entries[id]);
+    const tabs = el("div", { class: "tabs", role: "tablist" });
+    const panel = el("div", { class: "card", role: "tabpanel" });
+    const body = el("div", { class: "md" });
+    panel.append(body);
+    const show = (id) => {
+      for (const b of tabs.children) b.setAttribute("aria-selected", String(b.dataset.id === id));
+      body.innerHTML = md(m.entries[id]);
+    };
+    for (const id of ids) {
+      const b = el("button", { class: "tab", role: "tab", "data-id": id, style: `--c:${color(id)}` }, `<span class="dot"></span>${nameOf(id)}`);
+      b.addEventListener("click", () => show(id));
+      tabs.append(b);
+    }
+    sec.append(tabs, panel);
+    show(ids[0]);
+    box.append(sec);
+  }
+}
+
+$("#status").textContent = DATA.status || "Setting up";
+for (const m of DATA.members) $("#members").append(el("div", { class: "member", style: `--c:${color(m.id)}` }, `<b>${m.name}</b><span>${m.angle}</span>`));
+if (DATA.problem) { $("#problem-sec").hidden = false; $("#problem").innerHTML = md(DATA.problem); }
+renderStandings();
+renderMeetings();
+</script>

@@ -1,0 +1,44 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                                                                        {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run r3b5h}{dim: · }qa-long   {dim:✓} done
+ {dim:/qa-long · started 35s ago · took 3s · $0.15}
+
+ {dim:  ITEM   STATUS    TITLE              SOURCE}
+{bg:selbg:▌}{c250,bg:selbg:✓ i4cpj  done      QA deploy-5: 0008  deploy:55b2849a8870}                                                                                                      
+
+ {blue:→ mcp__playwright__browser_evaluate} {"function": "() => document.title"}
+  The guard refuses browser_evaluate, so I'll use snapshots instead.
+ {blue:→ mcp__playwright__browser_navigate} http://127.0.0.1:7471/card/9999
+ {blue:→ Bash} curl -s -o /dev/null -w %{http_code} http://127.0.0.1:7471/card/9999
+ {blue:→ mcp__playwright__browser_resize} {"width": 375, "height": 800}
+ {blue:→ mcp__playwright__browser_take_screenshot} {"fullPage": true}
+ {blue:→ mcp__playwright__browser_close} {}
+ {blue:→ Bash} cue report summary "6 checks, 0 cards filed"
+ {blue:→ Bash} cue report done item:i4cpj
+ {dim:= I ran six checks on the deployed web board (deploy-5) and found no bugs, so I filed no cards. Two focus items were not checked in the browser, because I cou…}
+ {dim:GUARD    DECISION     TOOL      CALL}
+ 22:09:04 {green:allow}        Bash      cue report probe
+ 22:09:04 {green:allow}        Read      /tmp/cue-runview/s/runs/r3b5h/input.json
+ 22:09:05 {green:allow}        Bash      cue report started item:i4cpj
+ 22:09:05 {green:allow}        Read      /private/tmp/cue-runview/w/board/done/0008-serve-the-board-as-a-web-page.md
+ 22:09:05 {green:allow}        Read      /private/tmp/cue-runview/w/cmd/cueboard/serve.go
+ 22:09:05 {green:allow}        mcp__play…http://127.0.0.1:7471/
+ 22:09:05 {green:allow}        mcp__play…{}
+ 22:09:05 {green:allow}        mcp__play…{"element":"link 0008","target":"e32"}
+ 22:09:05 {red:deny}         mcp__play…{"function":"() =\u003e document.title"}{dim: · MCP tool mcp__playwright__browser_evaluate is not in the policy}
+ 22:09:05 {green:allow}        mcp__play…http://127.0.0.1:7471/card/9999
+ 22:09:05 {red:deny}         Bash      curl -s -o /dev/null -w %{http_code} http://127.0.0.1:7471/card/9999{dim: · "curl -s -o" sends data off this machine and is not in …}
+ 22:09:05 {green:allow}        mcp__play…{"height":800,"width":375}
+ 22:09:05 {green:allow}        mcp__play…{"fullPage":true}
+ 22:09:05 {green:allow}        mcp__play…{}
+ 22:09:05 {green:allow}        Bash      cue report summary "6 checks, 0 cards filed"
+ 22:09:06 {green:allow}        Bash      cue report done item:i4cpj
+
+
+
+
+ {bold:QA deploy-5: 0008}
+ {dim:33s ago · deploy:55b2849a8870 · item i4cpj · run r3b5h}
+
+{dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[a] attach}  [L] log     {dim:esc inbox}  {dim:? keys}

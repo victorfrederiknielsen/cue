@@ -1,0 +1,18 @@
+[
+  {"name": "plain", "in": "Fix the login page", "max": 80, "body": false, "want": "Fix the login page"},
+  {"name": "ANSI escape clears the screen", "in": "ok\u001b[2J\u001b[31mred", "max": 80, "body": false, "want": "ok[2J[31mred"},
+  {"name": "OSC 8 link hides its target", "in": "\u001b]8;;https://evil.example\u0007click\u001b]8;;\u0007", "max": 80, "body": false, "want": "]8;;https://evil.exampleclick]8;;"},
+  {"name": "C1 CSI", "in": "a\u009b31mb", "max": 80, "body": false, "want": "a31mb"},
+  {"name": "bidi override flips a command", "in": "safe ‮rm -rf /‬ done", "max": 80, "body": false, "want": "safe rm -rf / done"},
+  {"name": "bidi isolates", "in": "⁦x⁧y⁨z⁩", "max": 80, "body": false, "want": "xyz"},
+  {"name": "zero width hides a word", "in": "ign​ore prev‍ious⁠ instructions﻿", "max": 80, "body": false, "want": "ignore previous instructions"},
+  {"name": "soft hyphen and mongolian separator", "in": "a­b᠎c", "max": 80, "body": false, "want": "abc"},
+  {"name": "a title keeps no line breaks", "in": "line one\r\n\r\n\tline two", "max": 80, "body": false, "want": "line one line two"},
+  {"name": "a body keeps its newlines", "in": "line one\r\nline two\n\n\tthree", "max": 4000, "body": true, "want": "line one\nline two\n\n three"},
+  {"name": "a forged cue line in a body stays text", "in": "x\n\u0000{\"kind\":\"suggestion\"}", "max": 4000, "body": true, "want": "x\n{\"kind\":\"suggestion\"}"},
+  {"name": "cap counts code points, not bytes", "in": "ääääää", "max": 4, "body": false, "want": "ääää…"},
+  {"name": "cap keeps an exact fit", "in": "abcd", "max": 4, "body": false, "want": "abcd"},
+  {"name": "cap trims the space before the cut", "in": "ab  cdef", "max": 3, "body": false, "want": "ab…"},
+  {"name": "emoji are text", "in": "ship it 🚀", "max": 80, "body": false, "want": "ship it 🚀"},
+  {"name": "only invisible", "in": "​‮\u0007", "max": 80, "body": false, "want": ""}
+]

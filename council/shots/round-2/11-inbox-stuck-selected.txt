@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Inbox
+
+   KIND         JOB             WHAT
+ ? question     review-prs      Approve with the open nit on line 42?  pr:acme/web#1202:opened-ask
+▌! stuck        triage-issues   the run ended without reporting this item  issue:acme/web#77-quiet            
+ ! stuck        review-prs      the PR is a draft  pr:acme/api#88:opened-fail
+ ▲ harness      claude-code     claude exited without a result
+ ✗ invalid      broken          policy.commands "curl" sends data off this machine; move it to policy.egress;…
+
+ item:iryub
+ issue:acme/web#77-quiet · 1 tries, 0 requeues · the run ended without reporting this item
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+the item used up its tries; cue does not retry it by itself
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [d] dismiss  [⏎] open run     / filter  esc back  ? keys

@@ -1,0 +1,16 @@
+job:build  Builds each Ready task that has a spec, ope…  (stage 6 of 6, dev-cue)
+ITEMS      what starts each
+  build    the task is Ready on main and has a spec
+  fix      CI failed on the build PR, at that head; at most 3 rounds
+  ask      CI still fails after 3 fix rounds; the run asks the user
+  revise   a writer or the review job requested changes on the build PR
+  +2 more kinds
+RUN        skill build · sonnet · auto
+  policy   read 2 · write 0 · 18 commands · 12 web hosts
+           egress 0 rules, at most 20 calls · spike 1x5m
+PASS       the run reports done, then ended must not refuse:
+  refuses  a file outside the allowed paths · a line that looks like a secret ·
+           a symlink change · a file that is not regular text, or a name with…
+  approve  review
+LIMITS     2 runs · 1 item · 2 attempts · 60m · $100.00 each · $300.00 a day
+HAND-OVER  none: build hands over to no job

@@ -1,0 +1,2 @@
+{ "compilerOptions": { "strict": true, "noEmit": true, "target": "es2022", "module": "nodenext", "allowImportingTsExtensions": true, "skipLibCheck": true, "types": ["node"], "typeRoots": ["/tmp/gk/node_modules/@types"] },
+  "include": ["infer.gate.ts", "union.gate.ts", "first.gate.ts", "first.test.ts", "runtime.test.ts"] }

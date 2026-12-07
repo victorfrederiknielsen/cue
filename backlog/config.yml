@@ -1,0 +1,20 @@
+project_name: "cue"
+default_status: "Idea"
+# Idea: an idea, without a spec. The spec-draft job writes a spec and opens a PR that moves
+#       the task to Ready. Merging that PR approves the spec.
+# Ready: the spec is approved, and the task waits to be built.
+# Done: the code is merged.
+# Cancelled: you decided not to do the task. No job takes it.
+statuses: ["Idea", "Ready", "Done", "Cancelled"]
+labels: []
+date_format: yyyy-mm-dd hh:mm
+max_column_width: 20
+auto_open_browser: false
+remote_operations: true
+# The jobs write their own commits. Commit your own changes to backlog/ by hand.
+auto_commit: false
+filesystem_only: false
+bypass_git_hooks: false
+check_active_branches: true
+active_branch_days: 30
+task_prefix: "cue"

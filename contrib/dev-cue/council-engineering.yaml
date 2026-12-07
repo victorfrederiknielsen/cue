@@ -1,0 +1,72 @@
+# Writes the engineering design of each Backlog.md task whose plan has engineering next. The
+# run chairs a council of the plan's personas, one subagent each, and decides how many
+# rounds it needs, up to the plan's limit. Opens a PR that adds docs/specs/<task>/engineering.md.
+# Merging the PR approves it. This council may also run spikes: small scripts that the chair
+# writes and runs in the sandbox, with the answer in the document's "Spikes" section.
+# council-prd and council-ux are the same job with another stage: one gate
+# (council.gate.ts) and one skill (dev-council).
+# Install: contrib/dev-cue/install.sh council-engineering, then cue validate, cue check, cue resume.
+#
+# Needs: node 22.18 or later in config.yaml's path, and the CUE_DEV_TOKEN source in
+# ~/.config/cue/config.yaml. See contrib/dev-cue/README.md, "Install".
+version: 1
+skill: dev-council
+# Opus: the council's agents use the model of the run, and a design document needs the
+# strongest model.
+model: opus
+vars:
+  stage: engineering
+  # Revisions: a writer requests changes on the PR, and the council runs again with the
+  # comments: one chair pass and one review (docs/specs/cue-4.2.md). The lifecycle sets
+  # app_id, which turns them on.
+  # The most revisions on one PR, 0 to 10; 3 without this line. 0 turns revisions off.
+  # 10, the most: each revision answers a person's review, so a PR gets one for each round
+  # of feedback. A revision may cost up to max_cost, against daily_cost.
+  max_revisions: 10
+
+# See contrib/dev-cue/README.md, "Triggers".
+trigger:
+  every: 30m
+  webhook:
+    secret: github-hook
+    signature: github
+    events: [push, pull_request, pull_request_review]
+gate:
+  file: council.gate.ts
+  timeout: 1m
+  hook_timeout: 5m
+
+harness: claude-code
+permission: auto
+
+policy:
+  read:
+    - "~/.local/share/cue-dev/**"
+  commands:
+    - "cd"
+    - "ls"
+    - "cat"
+    - "head"
+    - "tail"
+    - "wc"
+    - "grep"
+    - "git log"
+    - "git show"
+    - "git diff"
+    - "git grep"
+    - "git ls-files"
+    - "git rev-parse"
+  skills: [dev-council]
+  # The chair starts one subagent per persona. The guard checks their calls too, and
+  # their cost is part of the run's.
+  agents: [general-purpose]
+  # The chair may run up to 3 scripts of 5 minutes each (docs/specs/cue-13.md). The rule must
+  # fit limit.timeout. A spike has no network, no secret, and no model key.
+  spike:
+    timeout: 5m
+    max: 3
+
+limit:
+  timeout: 90m
+  max_cost: 150.00
+  daily_cost: 400.00

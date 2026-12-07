@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                              ◆ 4 in inbox
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Inbox
+
+   KIND          JOB            TITLE                     WHAT                                           AGE
+ ? question      review-prs     Refactor auth middleware  Approve with the open nit on line 42?          11s
+▌! stuck         triage-issues  Login button misaligned   the run ended without reporting this item      10s  
+ ! stuck         review-prs     WIP: rate limits          the PR is a draft                              11s
+ ✗ invalid       broken         broken.yaml               policy.commands "curl" sends data off t…  +1      
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Login button misaligned
+ 10s ago · 1 try · acme/web#77 · item i2vri · last run rx4dc
+   ! the run ended without reporting this item
+     last output: Reviewed the new pull requests
+cue does not retry it by itself
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [L] log  [d] dismiss  [⏎] open run     / filter  esc jobs  ? keys

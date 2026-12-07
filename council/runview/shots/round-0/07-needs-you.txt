@@ -1,0 +1,32 @@
+cue  6 jobs · 1/4 running                                                                      ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rutf5 · ask-open   ? 1 question
+ /ask · started 35s ago · took 2s · $0.10
+
+   ITEM   STATUS    TITLE              SOURCE
+▌? imsjh  question  QA deploy-8: 0011  deploy:d41f0a9b7c22                                                    
+
+ → mcp__playwright__browser_click {"element": "review \u2192 on 9005", "target": "e41"}
+ → Bash ls .qa/b38facf95040
+ → Bash cue report needs-input item:imsjh "Every move button on the QA copy answers 500 with the body 'move 9…
+ = I could not test card moves, so I filed no cards and asked you a question instead. Every move button on th…
+ GUARD    DECISION     TOOL      CALL
+ 22:09:09 allow        Bash      cue report probe
+ 22:09:09 allow        Read      /tmp/cue-runview/s/runs/rutf5/input.json
+ 22:09:09 allow        Bash      cue report started item:imsjh
+ 22:09:09 allow        mcp__play…http://127.0.0.1:7471/
+ 22:09:09 allow        mcp__play…{"element":"review → on 9005","target":"e41"}
+ 22:09:09 allow        Bash      ls .qa/b38facf95040
+ 22:09:10 allow        Bash      cue report needs-input item:imsjh "Every move button on the QA copy answers …
+
+
+
+
+ QA deploy-8: 0011
+ 34s ago · deploy:d41f0a9b7c22 · item imsjh · run rutf5
+   ? Every move button on the QA copy answers 500 with the body 'move 9005 review:'. The copy has no
+   bin/board, which the app runs to move a card. Should the gate copy bin/board into the QA folder, then I
+   retest?
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [d] dismiss  [L] log     esc back  ? keys

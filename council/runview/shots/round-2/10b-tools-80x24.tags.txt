@@ -1,0 +1,24 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                        {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rynvc}{dim: · }qa-stream                                            {blue:⠇} {blue:running}{dim: · 8m}
+ {blue:⠇} QA deploy-7: 0010, 0011                                   {dim:deploy:9c1e07d2aa41}
+
+  {dim:Message}    {bold:[}{bold:Tools 223 · }{red,bold:14 refused}{bold:]}
+ {dim:──────────────────────────────────────────────────────────────────────────────}
+   {dim:↑ 212 more}
+ {red:✗} 22:17:14  {red:browser evaluate  }() => location.href
+   22:17:16  browser navigate  http://127.0.0.1:7471/card/9003
+   22:17:18  browser snapshot  
+   22:17:20  browser navigate  http://127.0.0.1:7471/card/9004
+   22:17:22  browser snapshot  
+   22:17:26  browser navigate  http://127.0.0.1:7471/card/9005
+   22:17:28  browser snapshot  
+   22:17:30  browser navigate  http://127.0.0.1:7471/card/9000
+   22:17:32  browser snapshot  
+   22:17:34  browser navigate  http://127.0.0.1:7471/card/9001
+{bg:selbg:▌  22:17:36  browser snapshot                                                   }
+
+   {dim:mcp__playwright__browser_snapshot}
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[T] take over}  [x] cancel     {dim:tab message}  {dim:j/k move}  {dim:esc back}  {dim:? keys}

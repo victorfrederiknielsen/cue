@@ -1,0 +1,102 @@
+# Builds each Backlog.md task that is Ready on main and has a spec in docs/specs, and opens a
+# PR on cue/<task>-build that also moves the task to Done. When CI fails on that PR, it tries
+# to fix it, at most 3 times, then asks you. Merging the PR approves the code.
+# Spec: docs/specs/cue-1.md. Install: contrib/dev-cue/install.sh, then cue validate,
+# cue check, cue resume.
+#
+# Needs: node 22.18 or later and go in config.yaml's path, and the CUE_DEV_TOKEN source in
+# ~/.config/cue/config.yaml:
+#   secrets: { CUE_DEV_TOKEN: { command: [<home>/.local/share/cue-dev/app-token.sh, <app id>, <owner/repo>], cache: 50m } }
+# See contrib/dev-cue/README.md, "Install".
+version: 1
+description: "Builds each Ready task that has a spec, opens a PR that moves it to Done, and fixes the PR's CI."
+skill: build
+model: sonnet
+vars:
+  # Revisions: a writer requests changes on a build PR, and the job runs again with the
+  # comments (docs/specs/cue-4.md). The lifecycle sets app_id, which turns them on.
+  # The user ID of vic-cue-review[bot]. A CHANGES_REQUESTED review from this user, with a trusted
+  # marker, starts a revision. The same value is in review.yaml and auto-merge.yaml.
+  review_bot_id: "354188639"
+  # The most revisions on one PR, 0 to 10; 3 without this line. 0 turns revisions off.
+  # 2 here, so that one PR cannot use the daily cost limit.
+  max_revisions: 2
+
+# See contrib/dev-cue/README.md, "Triggers".
+trigger:
+  every: 30m
+  webhook:
+    secret: github-hook
+    signature: github
+    events: [pull_request, pull_request_review, check_suite]
+gate:
+  # check reads main and the CI of the build PRs; ended commits, pushes, and opens the PR.
+  file: build.gate.ts
+  timeout: 2m
+  hook_timeout: 10m
+
+harness: claude-code
+permission: auto
+
+policy:
+  read:
+    # The clone holds the objects that each item's checkout shares.
+    - "~/.local/share/cue-dev/**"
+    # The Go modules that go build reads. The run cannot download modules (GOPROXY=off).
+    - "~/go/pkg/mod/**"
+  # Research: the run may search the web and read these documentation sites, and their
+  # subdomains, so it can look up an API instead of asking you. github.com is not on the
+  # list: anyone can write text there. Bash still has no network.
+  web:
+    - "search"
+    - "go.dev"
+    - "nodejs.org"
+    - "developer.mozilla.org"
+    - "docs.github.com"
+    - "docs.anthropic.com"
+    - "docs.claude.com"
+    - "freedesktop.org"
+    - "man7.org"
+    - "developer.apple.com"
+    - "sqlite.org"
+    - "docs.typesafe.ai"
+  # Each search and each page counts as one outbound call; the default is 3 per item.
+  max_egress: 20
+  commands:
+    - "cd"
+    - "ls"
+    - "cat"
+    - "head"
+    - "tail"
+    - "wc"
+    - "grep"
+    - "git log"
+    - "git show"
+    - "git diff"
+    - "git status"
+    - "git grep"
+    - "git ls-files"
+    - "git rev-parse"
+    - "gofmt"
+    # go build and go vet compile code but never run it. The guard refuses their flags,
+    # and the run gets its own build cache (see the harness).
+    - "go build"
+    - "go vet"
+    - "go version"
+  skills: [build]
+  # One script of 5 minutes, for the screen capture of a task whose UX document has images:
+  # a spike runs TestShots and writes out/shots/*.ans. It has no network, no secret, and no
+  # model key. The rule must fit limit.timeout. The commands above still refuse go test.
+  spike:
+    timeout: 5m
+    max: 1
+
+limit:
+  timeout: 60m
+  max_cost: 100.00
+  daily_cost: 300.00
+  # The most CI fix rounds and conflict rounds for one PR. The store counts them by the
+  # scope <task>#<pr>, and the gate reads them as c.counters and c.limits.
+  counters:
+    fixes: 3
+    merges: 3

@@ -1,0 +1,24 @@
+{bold:cue}{dim:  3 jobs}                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{dim:job} {dim:item} {dim:day} {bold:[run]}                                      {dim:last 30 days}
+ {bold:$26.79} in 148 runs{dim: · }10 failed{dim: · }121 refused{dim: · }start-up 52% of the cost
+ {dim:cost a day}  ▁▁▁▁{dim:·}{dim:·}▄▃▁▄▅{dim:·}{dim:·}{dim:·}{dim:·}█▂{dim:·}▁{dim:·}{dim:·}▁▁▁▃{dim:·}{dim:·}▁▅▄{dim: max $3.84 · 21 Oct}
+
+ {dim:  RUN    JOB           KEY          STARTED  KIND      COST  START-UP}
+{bg:selbg:▌}{c250,bg:selbg:✓}{bg:selbg: rjrcz  board-review  card:0003    55s ago  reply    $0.06      3.0k          }
+ {dim:✓} raxus  board-review  card:0003    1m ago   run      $0.19     28.2k
+ {dim:✓} r6xmr  board-build   card:0003    2m ago   reply    $0.23      3.1k
+ {dim:✓} r87qp  board-review  card:0002    4m ago   run      $0.15     28.2k
+ {dim:✓} rbpt4  board-build   card:0003    4m ago   run      $0.16     28.2k
+ {dim:✓} rfzrb  board-review  card:0002    27m ago  reply    $0.10      3.5k
+ {dim:✓} rh3s7  board-review  card:0002    27m ago  run      $0.17     28.2k
+ {dim:✓} ruhfj  board-review  card:0001    28m ago  run      $0.15     28.2k
+ {dim:✓} axb5w  board-build   card:0002    29m ago  attach   $0.00         0
+   {dim:↓ 139 more}
+ {bold:Show cue's state on each card}
+ {dim:run rjrcz · board-review · reply of run raxus · 4 Nov 19:16 · sonnet-5-5}
+   start-up 3.0k ($0.01) · cache read 342.8k · output 751 · 7 turns · 6 tool
+   calls
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open run}  [tab] by job  [f] last 7 days     {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ review-prs    Runs    Items   [Gate log]  
+
+ CHECKED   RESULT  SUMMARY
+▌5s ago    quiet   0 new                                                                                      
+ 12s ago   items   4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[c] check  [n] run now     tab next tab  / filter  esc jobs  ? keys

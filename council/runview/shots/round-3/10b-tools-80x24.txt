@@ -1,0 +1,24 @@
+cue  6 jobs · 1/4 running                                        ◆ 2 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ run rynvc · qa-stream                                           ⠧ running · 10m
+ ⠧ QA deploy-7: 0010, 0011                                   deploy:9c1e07d2aa41
+
+  Message    [Tools 274 · 18 refused]
+ ──────────────────────────────────────────────────────────────────────────────
+   ↑ 262 more
+   22:19:08  browser navigate  http://127.0.0.1:7471/card/9002
+   22:19:10  browser snapshot  
+   22:19:12  browser navigate  http://127.0.0.1:7471/card/9003
+   22:19:14  browser snapshot  
+   22:19:16  browser navigate  http://127.0.0.1:7471/card/9004
+   22:19:18  browser snapshot  
+   22:19:22  browser navigate  http://127.0.0.1:7471/card/9005
+   22:19:24  browser snapshot  
+   22:19:26  browser navigate  http://127.0.0.1:7471/card/9000
+   22:19:28  browser snapshot  
+ ✗ 22:19:30  browser evaluate  () => location.href
+▌  22:19:32  browser navigate  http://127.0.0.1:7471/card/9001                  
+
+
+────────────────────────────────────────────────────────────────────────────────
+[T] take over  [x] cancel     tab message  j/k move  esc back  ? keys

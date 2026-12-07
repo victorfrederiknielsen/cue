@@ -1,0 +1,63 @@
+job:build  Builds each Ready task that has a spec, ope…  (stage 6 of 6, dev-cue)
+ITEMS      what starts each
+  build    the task is Ready on main and has a spec
+  fix      CI failed on the build PR, at that head; at most 3 rounds
+  ask      CI still fails after 3 fix rounds; the run asks the user
+  revise   a writer or the review job requested changes on the build PR
+  conflict cue cannot merge main into the build PR; the run asks the user
+  merge    main conflicts with the build PR in text files; at most 3 rounds
+RUN        skill build · sonnet · auto
+  read     ~/.local/share/cue-dev/**
+           ~/go/pkg/mod/**
+  write    none
+  commands cd
+           ls
+           cat
+           head
+           tail
+           wc
+           grep
+           git log
+           git show
+           git diff
+           git status
+           git grep
+           git ls-files
+           git rev-parse
+           gofmt
+           go build
+           go vet
+           go version
+  web      search
+           go.dev
+           nodejs.org
+           developer.mozilla.org
+           docs.github.com
+           docs.anthropic.com
+           docs.claude.com
+           freedesktop.org
+           man7.org
+           developer.apple.com
+           sqlite.org
+           docs.typesafe.ai
+  egress   none
+           at most 20 egress calls in a run
+  skills   build
+  spike    1 a run, 5m each
+PASS       the run reports done, then ended must not refuse:
+  refuses  a file outside the allowed paths
+           a line that looks like a secret
+           a symlink change
+           a file that is not regular text, or a name with a control character
+           a file or a count over the limit
+           a push over a commit that cue did not make
+           a secret or a remote image in the summary
+  approve  review
+LIMITS
+  runs     2 at a time
+  items    1 in a run
+  attempts 2 for each item
+  timeout  60m for a run
+  cost     $100.00 for each item
+  daily    $300.00 a day
+HAND-OVER  none: build hands over to no job

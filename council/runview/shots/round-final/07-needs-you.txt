@@ -1,0 +1,32 @@
+cue  6 jobs · 1/4 running                                                                      ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rutf5 · ask-open                                              ? waits for you · took 2s · $0.10 · 11m ago
+ ? QA deploy-8: 0011                                                                       deploy:d41f0a9b7c22
+
+ [Message]    Tools 7
+ ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ? Every move button on the QA copy answers 500 with the body 'move 9005 review:'. The copy has no
+    bin/board, which the app runs to move a card. Should the gate copy bin/board into the QA folder,
+    then I retest?
+
+  I'm QA-ing deploy-6. Every move button answers 500, so I'll check whether the copy is complete.
+
+  I could not test card moves, so I filed no cards and asked you a question instead. Every move
+  button on the QA copy returns 500 with the body move 9005 review:, and the card stays in ready.
+
+  The cause looks like the QA copy, not the deploy: .qa/b38facf95040 has no bin/board.
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [d] dismiss  [L] log     tab tools  j/k scroll  esc back  ? keys

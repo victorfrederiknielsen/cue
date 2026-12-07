@@ -1,0 +1,14 @@
+[1m$ cue show job:auto-merge[0m
+job:auto-merge  active
+trigger  every 5m · gate kit · claude auto · $0.00 of $0.00 today
+gate log
+  14:02  pass   7 open PRs; none merges at the next check
+  13:57  pass   7 open PRs; none merges at the next check
+[1mopen PRs[0m[38;5;244m (last check 14:02, every 5m)[0m
+  #146  prd    CUE-41  14:02  [38;5;179mwaits for you: README.md is outside its task[0m
+  #144  spec   CUE-37  14:02  [38;5;179mwaits for you: 1 open decision[0m
+  #141  build  CUE-38  14:02  [38;5;110mwaits for CI on the head[0m
+  #139  spec   CUE-35  14:02  [38;5;179mwaits for you: spec is never; merge it in GitHub[0m
+  #137  build  CUE-30  14:02  [38;5;179mwaits for you: go.mod is on the deny list[0m
+  #133  build  CUE-29  14:02  [38;5;174mbroken: CI failed on the head[0m
+  #120  -      -       14:02  [38;5;244mnot merged by cue: not a cue branch[0m

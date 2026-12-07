@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {dim:  JOB                  TRIGGER            STATE                  }
+ {red:▲} ask-claude           manual             {red:harness hold}           
+ {red:✗} broken                                  {red:invalid}                
+ {dim:⏸} nightly-digest       cron 0 7 * * 1-5   {dim:paused}                 
+{bg:selbg:▌}{c250,bg:selbg:⏸}{bg:selbg: review-prs           every 10m          }{c250,bg:selbg:paused}                                                             
+ {dim:⏸} sync-docs            every 1h           {dim:paused}                 
+ {green:●} triage-issues        every 15m          active                 
+
+ {bold:review-prs}
+ {dim:every 10m · command gate · exec}
+
+ {dim:CHECKED RESULT  SUMMARY}
+ 17:50   {dim:quiet}   0 items · 0 new
+ 17:50   {green:items}   4 new · 4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+{green:✓ }paused job:review-prs
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[u] resume}  [n] run once  [⏎] open     {dim:i inbox}  {dim:N new}  {dim:? keys}  {dim:q quit}

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red,bold:▲ claude-code unhealthy}                                                           {amber:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rt2ki}{dim: · }triage-issues   {dim:·} done{dim: · }{red:!} 1 stuck
+ {dim:started 12s ago · took 2s}
+
+ {dim:  ITEM   STATUS    TITLE                    SOURCE}
+{bg:selbg:▌}{red,bg:selbg:!}{bg:selbg: inend  stuck     Login button misaligned  }{c250,bg:selbg:issue:acme/web#77-quiet}                                          
+ {dim:·} i7dw2  done      Typo on pricing page     {dim:issue:acme/web#78}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:Login button misaligned}
+ {dim:item inend · issue:acme/web#77-quiet · run rt2ki · 1 try}
+   {red:! }the run ended without reporting this item
+{dim:cue does not retry it by itself}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [L] log     {dim:esc back}  {dim:? keys}

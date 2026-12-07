@@ -1,0 +1,24 @@
+cue  6 jobs · 2/4 running · 1 queued                             ◆ 5 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ broken   [Runs]   Items    Gate log    Spec
+
+       WHEN  WHAT                                       STATUS     TOOK     COST
+▌✗  15s ago  Move a card left with the h key            failed       2s    $0.09
+ ✗  20s ago  Add a move counter to the card page        failed       2s    $0.09
+ ✗  41s ago  Show the move count on the card page       failed       2s    $0.09
+
+
+
+
+
+
+
+
+
+ Move a card left with the h key
+ run rjqk5 · started 22:58 · took 2s · $0.09
+   ✗ The build of card 0010 failed: TestServeMove expects 303 and gets 500,
+   because bin/board is not on the test's PATH.
+retry puts its unfinished items back to ready
+────────────────────────────────────────────────────────────────────────────────
+[⏎] open  [R] retry  [a] attach     tab next tab  / filter  esc jobs  ? keys

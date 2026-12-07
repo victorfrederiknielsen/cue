@@ -1,0 +1,3 @@
+JOB  TRIGGER   GATE  MODE     STATE   RUNNING  QUEUED  TODAY
+a    every 5m  kit   auto·0↗  active  —        —       $0.00/0
+b    manual    none  auto·0↗  active  —        —       $0.00/0

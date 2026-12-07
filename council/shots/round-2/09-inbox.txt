@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Inbox
+
+   KIND         JOB             WHAT
+▌? question     review-prs      Approve with the open nit on line 42?  pr:acme/web#1202:opened-ask            
+ ! stuck        triage-issues   the run ended without reporting this item  issue:acme/web#77-quiet
+ ! stuck        review-prs      the PR is a draft  pr:acme/api#88:opened-fail
+ ▲ harness      claude-code     claude exited without a result
+ ✗ invalid      broken          policy.commands "curl" sends data off this machine; move it to policy.egress;…
+
+ run:rtxvh
+ 1 waiting · pr:acme/web#1202:opened-ask: "Approve with the open nit on line 42?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+a run asked a question; one reply answers every waiting item and resumes it
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [⏎] open run  [d] dismiss     / filter  esc back  ? keys

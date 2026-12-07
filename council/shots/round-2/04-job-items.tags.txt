@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {dim: Runs }  {bold:[Items]}  {dim: Gate log }  
+
+ {dim:ITEM   STATUS    SOURCE                                                                 RUN    TRIES}
+{bg:selbg:▌iukjj  }{amber,bg:selbg:waiting}{bg:selbg:   pr:acme/web#1202:opened-ask                                            rtxvh                }
+ ih7sm  {red:stuck}     pr:acme/api#88:opened-fail                                             rtxvh  1 try
+ i7fiy  {green:done}      pr:acme/api#90:opened                                                  rtxvh  
+ id3s6  {green:done}      pr:acme/web#1201:opened                                                rtxvh  
+
+ {dim:item iukjj · }pr:acme/web#1202:opened-ask{dim: · Refactor auth middleware}
+ {amber:? }Approve with the open nit on line 42?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+the item waits for your answer
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [d] dismiss     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

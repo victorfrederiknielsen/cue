@@ -1,0 +1,8 @@
+SCORE: 5/10. The palette is small and mostly semantic, but the selection bar is broken, colour bleeds between rows, and amber and ● each carry several meanings.
+
+1. high · all lists. The selection bar stops at the first coloured span (only the glyph cell is highlighted on jobs). Fix: background on every segment, plus a cursor glyph so that selection is not shown by colour alone.
+2. high · 06/10/01/17. short() counts escape bytes: an amber question is cut before its reset and the next row turns amber; TODAY is "…"; STATE is "▲…" at 80. Fix: ANSI-aware truncation, and close each styled span.
+3. med · amber has five meanings (badge, waiting, running, conditions, every flash). Fix: one meaning per colour: red broken, amber waiting for you, violet unsure, blue in motion, green healthy/done, dim your choice or the end of life. Canceled goes dim; a flash uses ✓ or a red ✗.
+4. med · 01/07. ● means active and "need you"; STATE text repeats the glyph; invalid shows ✗, red "invalid:" and amber "△ invalid:"; the legend lacks ✗; the header harness warning has no ▲. Fix: one glyph per state, ◆ badge, ▲ for the harness, STATE without a glyph, one red invalid line.
+5. med · inbox. KIND is colour only, and stuck, invalid and harness are the same red. Fix: a glyph column using the same glyphs everywhere (? needs you, ! stuck, ~ unsure, ✗ invalid, ▲ hold).
+6. low/med · dim on selbg is about 3.3:1; the reply form's question is dim and cut while the title is bold; the delete warning is all bold with no hazard colour; run detail shows green "done" next to amber "needs you". Fix: lighter dim on the selected row, wrapped default-colour question, bold red "Delete job:x?", only "needs you" when the flag is set.

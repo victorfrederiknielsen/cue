@@ -1,0 +1,16 @@
+cue  6 jobs · 1/4 running · 1 queued                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ broken   [Runs]   Items    Gate log    Spec
+
+        WHEN  WHAT                                                                      STATUS     TOOK    COST
+▌✗   27s ago  manual run                                                                failed       2s   $0.09
+ ✗   31s ago  manual run                                                                failed       2s   $0.09
+ ✗   51s ago  Show the move count on the card page                                      failed       2s   $0.09
+
+ manual run
+ run rjufv · broken · started 22:42 · took 2s · $0.09
+   ✗ The build of card 0010 failed: TestServeMove expects 303 and gets 500, because bin/board is not
+   on the test's PATH.
+retry puts its unfinished items back to ready
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [⏎] open  [a] attach     tab next tab  / filter  esc jobs  ? keys

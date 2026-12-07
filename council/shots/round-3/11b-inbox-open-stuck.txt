@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run renmf · triage-issues   done
+ started 17:55 · took 2s
+
+ ITEM   STATUS    SOURCE
+▌iazy3  stuck     issue:acme/web#77-quiet                                                                     
+ ig42a  done      issue:acme/web#78
+
+ item iazy3 · issue:acme/web#77-quiet · Login button misaligned
+ ! the run ended without reporting this item
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+cue does not retry it by itself
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [d] dismiss  [L] log     esc back  ? keys

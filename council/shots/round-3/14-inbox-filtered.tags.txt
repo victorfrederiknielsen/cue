@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}{dim:  1 of 4}{dim:  filter }{bold:acme/api}
+
+ {dim:  KIND         JOB         WHAT}
+{bg:selbg:▌}{red,bg:selbg:!} {red,bg:selbg:stuck}{bg:selbg:        review-prs  the PR is a draft                                                                 }
+
+ {dim:item iwusz · last run reh97 · 1 try · 17:55}
+  pr:acme/api#88:opened-fail
+  {red:! }the PR is a draft
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:cue does not retry it by itself}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [⏎] open run     {dim:/ filter}  {dim:esc clear filter}  {dim:? keys}

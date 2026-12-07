@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ review-prs    Runs    Items   [Gate log]  
+
+ CHECKED RESULT  SUMMARY
+▌17:50   quiet   0 items · 0 new                                                                              
+ 17:50   items   4 new · 4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+one row per gate check, newest first
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[c] check  [n] run now     tab next tab  / filter  esc back  ? keys

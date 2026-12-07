@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red,bold:▲ claude-code unhealthy}                                                           {amber:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  
+
+ {dim:  RUN    STATUS    STARTED   TOOK  SUMMARY}
+{bg:selbg:▌}{amber,bg:selbg:?}{bg:selbg: rv86x  question  12s ago     3s  Reviewed the new pull requests                                            }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open  [a] attach     {dim:tab next tab}  {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

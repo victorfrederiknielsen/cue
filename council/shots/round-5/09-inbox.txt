@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                              ◆ 4 in inbox
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Inbox
+
+   KIND          JOB            TITLE                     WHAT                                           AGE
+▌? question      review-prs     Refactor auth middleware  Approve with the open nit on line 42?          11s  
+ ! stuck         triage-issues  Login button misaligned   the run ended without reporting this item      10s
+ ! stuck         review-prs     WIP: rate limits          the PR is a draft                              11s
+ ✗ invalid       broken         broken.yaml               policy.commands "curl" sends data off t…  +1      
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Refactor auth middleware
+ asked 11s ago · acme/web#1202 · run rv86x
+   ? Approve with the open nit on line 42?
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [⏎] open run  [d] dismiss     / filter  esc jobs  ? keys

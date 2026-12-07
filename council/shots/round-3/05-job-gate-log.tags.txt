@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {dim: Runs }  {dim: Items }  {bold:[Gate log]}  
+
+ {dim:CHECKED  RESULT   SUMMARY}
+{bg:selbg:▌17:55    }{c250,bg:selbg:quiet}{bg:selbg:    0 items · 0 new                                                                            }
+ 17:55    {green:items}    4 new · 4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[c] check}  [n] run now     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

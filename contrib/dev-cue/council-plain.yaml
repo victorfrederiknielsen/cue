@@ -1,0 +1,69 @@
+# Measures what a council adds over one plain run (docs/specs/cue-36.md). For each task in
+# vars.sample it writes the engineering document again with one run of the same model and the
+# same input, and with no subagents and no rounds. A second kind of item, <task>:compare,
+# compares the council's document with the plain one and writes a list of what each found.
+# The job runs only when you start it: `cue run job:council-plain`. The gate reports no item
+# for an interval check.
+# Install: contrib/dev-cue/install.sh council-plain, then cue validate and cue resume.
+#
+# Needs: node 22.18 or later in config.yaml's path, and the CUE_DEV_TOKEN source in
+# ~/.config/cue/config.yaml. See contrib/dev-cue/README.md, "Measuring a council".
+version: 1
+skill: plain-engineering
+# Opus, as in council-engineering.yaml: the test compares the same model.
+model: opus
+vars:
+  # The tasks to measure: finished engineering documents on main. Change the list in a PR.
+  sample: [CUE-11, CUE-15, CUE-18]
+  # The job is not a stage of dev-cue.lifecycle.yaml, so it sets the shared values itself,
+  # with the same values as the lifecycle.
+  repo: victorfrederiknielsen/cue
+  # A clone outside ~/Documents: launchd agents cannot read ~/Documents.
+  clone: ~/.local/share/cue-dev/cue
+  branch: main
+cwd: ~/.local/share/cue-dev
+
+# A manual job: the sweep reports nothing. The gate ignores every trigger but a manual run.
+trigger:
+  every: 24h
+gate:
+  file: plain.gate.ts
+  timeout: 1m
+  hook_timeout: 5m
+  env: [CUE_DEV_TOKEN]
+
+harness: claude-code
+permission: auto
+
+# The policy of council-engineering.yaml without agents: one run, no subagents.
+policy:
+  read:
+    - "~/.local/share/cue-dev/**"
+  commands:
+    - "cd"
+    - "ls"
+    - "cat"
+    - "head"
+    - "tail"
+    - "wc"
+    - "grep"
+    - "git log"
+    - "git show"
+    - "git diff"
+    - "git grep"
+    - "git ls-files"
+    - "git rev-parse"
+  skills: [plain-engineering]
+  spike:
+    timeout: 5m
+    max: 3
+
+limit:
+  # One run at a time: the gate gives every item the same key, because the plain documents
+  # and the comparisons are branches that each run adds to.
+  max_runs: 1
+  max_items: 1
+  max_attempts: 2
+  timeout: 90m
+  max_cost: 30.00
+  daily_cost: 100.00

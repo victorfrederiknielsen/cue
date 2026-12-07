@@ -1,0 +1,32 @@
+{bold:cue}{dim: · 6 jobs · 0 running · machine 0/4}  {red:harness:claude-code unhealthy}                 {amber,bold:● 5 need you [i]}{dim:  [?] keys}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:auto·3↗ = permission mode, 3 egress rules · ● active  ⏸ paused  ▲ hold  △ condition}
+{dim:  JOB                    TRIGGER            GATE     MODE     STATE                    RUN          TODAY}
+{red:▲} ask-claude             manual             none     auto·0↗  ▲harness                 —     …
+{red,bg:selbg,bold:✗} broken                                             —        invalid                  —     …                
+{dim:⏸} nightly-digest         cron 0 7 * * 1-5   none     auto·0↗  paused                   —     …
+{green:●} review-prs             every 10m          command  auto·0↗  active                   —     …
+{dim:⏸} sync-docs              every 1h           command  auto·0↗  paused                   —     …
+{green:●} triage-issues          every 15m          command  auto·0↗  active                   —     …
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{red:invalid: }broken.yaml: policy.commands "curl" sends data off this machine; move it to policy.egress; trigger.every must be at least 30s
+{amber:△ invalid: }broken.yaml: policy.commands "curl" sends data off this machine; move it to policy.egress; trigge…
+{dim:gate log · job:broken}
+{dim: no checks yet}
+
+
+
+
+
+
+
+
+
+
+
+
+
+{blue:› job:broken is invalid: e edits the file · D deletes it}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:[⏎] open  [n] run  [c] check  [p] pause  [u] resume  [P/U] all  [h] clear hold  [g] guard test  [e] edit}
+{dim:[N] new  [D] delete  [i] inbox  [?] keys  [q] quit}

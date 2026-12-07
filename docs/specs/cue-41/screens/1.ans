@@ -1,0 +1,24 @@
+ [1mcue[0m[38;5;244m · inbox › [0mreply to run r7k2m                                   [38;5;244m3 questions[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────[0m
+ One reply answers every question and resumes the run.
+
+ [38;5;244mq1  CUE-38 build · choice[0m
+ [38;5;179m?[0m Which domain does the build job need in policy.web?
+     1  api.github.com
+     2  uploads.github.com
+   › 3  both                                                         [38;5;244msuggested[0m
+
+ [1mq2[0m  CUE-38 build[38;5;244m · fact[0m
+ [38;5;179m?[0m The spec still has the placeholder BOT_ID. What is the bot's user ID?
+   [38;5;244m>[0m ok[7m [0m                                                
+
+ [38;5;244mq3  CUE-38 build · action[0m
+ [38;5;179m?[0m Add CUE_APP_KEY to the keychain, then tell the run.
+   › done      [38;5;244mI did it[0m
+     cannot    [38;5;244mI cannot do it; say why[0m
+
+ [38;5;174m✗ q2: "ok" is not a fact. Type the value.[0m
+
+
+
+ [38;5;244mtype the answer  tab next question  [0m[1m⏎ send[0m[38;5;244m  esc cancel[0m

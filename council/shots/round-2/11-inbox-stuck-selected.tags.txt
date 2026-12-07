@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND         JOB             WHAT}
+ {amber:?} {amber:question}     review-prs      Approve with the open nit on line 42?{dim:  pr:acme/web#1202:opened-ask}
+{bg:selbg:▌}{red,bg:selbg:!} {red,bg:selbg:stuck}{bg:selbg:        triage-issues   the run ended without reporting this item}{c250,bg:selbg:  issue:acme/web#77-quiet}            
+ {red:!} {red:stuck}        review-prs      the PR is a draft{dim:  pr:acme/api#88:opened-fail}
+ {red:▲} {red:harness}      claude-code     claude exited without a result
+ {red:✗} {red:invalid}      broken          policy.commands "curl" sends data off this machine; move it to policy.egress;…
+
+ {dim:item:iryub}
+ issue:acme/web#77-quiet · 1 tries, 0 requeues · the run ended without reporting this item
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+the item used up its tries; cue does not retry it by itself
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [⏎] open run     {dim:/ filter}  {dim:esc back}  {dim:? keys}

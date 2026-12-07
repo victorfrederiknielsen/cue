@@ -1,0 +1,32 @@
+cue  6 jobs · 1/4 running · 1 queued                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Jobs   [Runs · 1 running]    filter reply
+
+       WHEN  JOB  WHAT                                                                 STATUS     TOOK     CO…
+▌✓  48s ago  ask  reply · QA deploy-6: 0009                                            done         2s    $0.…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ QA deploy-6: 0009
+ run rxai3 · ask · reply · started 22:48 · took 2s · $0.12
+⏎ opens the run: what the agent wrote, and its tool calls
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] open  [a] attach     tab jobs  / filter  i inbox  s stats  ? keys  q quit

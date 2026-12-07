@@ -1,0 +1,32 @@
+{bold:cue}{dim: · 6 jobs · 0 running · machine 0/4}  {red:harness:claude-code unhealthy}                 {amber,bold:● 5 need you [i]}{dim:  [?] keys}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:job:review-prs}  {dim:Runs}  {dim:Items}  {bold:[Gate log]}  
+{bg:selbg,bold: 17:42  }{dim,bg:selbg,bold:quiet }  0 items · 0 new                                                                               
+ 17:42  {green:items }  4 new · 4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{blue:› the gate log: one row per check · tab switches to runs}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:[⏎] open  [tab] tab  [n] run  [c] check  [r] reply  [a] attach  [R] retry  [x] cancel  [d] dismiss  [L] log}
+{dim:[/] filter  [esc] back}

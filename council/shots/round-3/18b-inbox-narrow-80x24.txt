@@ -1,0 +1,24 @@
+cue  6 jobs  ▲ claude-code unhealthy                             ◆ 4 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ Inbox
+
+   KIND         JOB            WHAT
+▌? question     review-prs     Approve with the open nit on line 42?            
+ ! stuck        triage-issues  the run ended without reporting this item
+ ! stuck        review-prs     the PR is a draft
+ ✗ invalid      broken         policy.commands "curl" sends data off this machi…
+
+ run reh97 asked · 17:55
+  pr:acme/web#1202:opened-ask
+  ? Approve with the open nit on line 42?
+
+
+
+
+
+
+
+
+one reply answers every question of the run and resumes it
+────────────────────────────────────────────────────────────────────────────────
+[r] reply  [⏎] open run  [d] dismiss     / filter  esc back  ? keys

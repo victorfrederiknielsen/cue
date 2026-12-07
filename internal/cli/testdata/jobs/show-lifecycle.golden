@@ -1,0 +1,16 @@
+lifecycle:dev-cue  3 jobs · 3 handovers
+about    One task
+file     /jobs/dev-cue.lifecycle.yaml
+? 1 triage       merge   1 waits for you
+    ↺ plan  an idea to plan
+    ↺ redo  a plan to redo
+    → council-prd  after you merge its PR
+    → build        after you merge its PR
+● 2 council-prd  merge   —
+    → build        after you merge its PR
+⠋ 3 build        review  1 running · 2 queued · 2 stuck
+    → end          after a review passes
+vars
+  repo  acme/x
+secrets  github-hook
+cwd      /work

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  3 jobs}                                                                                    {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{dim:job} {bold:[item]} {dim:day} {dim:run}                                                                    {dim:last 30 days}
+ {bold:$26.79} in 148 runs{dim: · }start-up 52% of the cost{dim: · }10 failed{dim: · }121 refused
+ {dim:cost a day}  ▁▁▁▁{dim:·}{dim:·}▄▃▁▄▅{dim:·}{dim:·}{dim:·}{dim:·}█▂{dim:·}▁{dim:·}{dim:·}▁▁▁▃{dim:·}{dim:·}▁▅▄ {dim:max $3.84 · 21 Oct}
+
+ {dim:  KEY          TITLE                                              RUNS  RETRIES     COST  TO DONE  REFUSED}
+{bg:selbg:▌}{amber,bg:selbg:?}{bg:selbg: sample:0147  Filter cards by label                                 4        1    $0.99     open        6   }
+ {dim:✓} sample:0129  Pin a card to the top                                 5        1    $0.94    1h20m        4
+ {dim:✓} card:0001    Board TUI lists the columns and their cards           8        2    $0.89   10m33s        2
+ {dim:✓} sample:0125  Collapse empty columns                                4        1    $0.88   22m12s        6
+ {dim:✓} sample:0142  Show the column counts in the header                  3        0    $0.88   25m01s        0
+ {dim:✓} sample:0143  Colour the card by its cue state                      4        0    $0.86   41m56s        1
+ {dim:✓} sample:0128  Show the build log of a card                          5        1    $0.83    1h07m        3
+ {dim:✓} sample:0131  Split the board by owner                              4        1    $0.81   31m56s        9
+ {dim:✓} sample:0132  Show the review verdict on the card                   4        1    $0.80   21m30s       10
+ {dim:✓} card:0002    Move cards between columns with keys                  6        1    $0.80   33m27s        4
+ {dim:✓} sample:0139  Show blocked cards                                    4        0    $0.78   24m05s        0
+ {dim:✓} sample:0130  Rename a column                                       4        0    $0.77   28m26s        4
+ {dim:✓} sample:0141  Search cards by title                                 3        0    $0.77    7m40s        1
+ {dim:✓} sample:0135  Fuzzy jump to a card                                  4        1    $0.77   27m53s        7
+ {dim:✓} sample:0137  Attach screenshots to a card                          4        0    $0.76   17m56s        3
+ {dim:✓} sample:0133  Daily summary of moved cards                          4        1    $0.76   31m33s       10
+   {dim:↓ 21 more}
+ {bold:Filter cards by label}
+ {dim:sample:0147 · question, 1 retry · first checked 3 Nov}
+   board-groom     $0.01  {dim:✓}
+   board-build     $0.60  {red:✗} {dim:✓}
+   board-review    $0.38  {dim:✓}
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] runs}  [tab] by day     {dim:f period}  {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

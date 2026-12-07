@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                              ◆ 4 in inbox
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Inbox  1 of 4  filter acme/api
+
+   KIND          JOB         TITLE             WHAT                                                      AGE
+▌! stuck         review-prs  WIP: rate limits  the PR is a draft                                         15s  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ WIP: rate limits
+ 15s ago · 1 try · acme/api#88 · item iq3hz · last run rv86x
+   ! the PR is a draft
+     last output: Reviewed the new pull requests
+cue does not retry it by itself
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [L] log  [d] dismiss  [⏎] open run     / filter  esc clear filter  ? keys

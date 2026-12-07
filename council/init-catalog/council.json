@@ -1,0 +1,18 @@
+{
+  "title": "cue init catalogue council",
+  "lede": "Five members design what cue init suggests and how it feels: a catalogue of recipes for each type of repository, upstream suggestions for ideas, specs, and tickets, and the init process as a live, visual TUI experience. They frame the problem, vote for one design, and then the editor improves it while every member reviews it.",
+  "members": [
+    {"id": "tomas", "name": "Tomas", "angle": "Recipe curator"},
+    {"id": "lena", "name": "Lena", "angle": "Upstream and trackers"},
+    {"id": "mara", "name": "Mara", "angle": "Init experience (TUI)"},
+    {"id": "kenji", "name": "Kenji", "angle": "The auditing agent"},
+    {"id": "ada", "name": "Ada", "angle": "Security and containment"}
+  ],
+  "categories": [
+    {"key": "coverage", "label": "Repository coverage"},
+    {"key": "upstream", "label": "Upstream flow"},
+    {"key": "ux", "label": "Init experience"},
+    {"key": "safety", "label": "Safety"},
+    {"key": "cost", "label": "Build and run cost"}
+  ]
+}

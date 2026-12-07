@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:ask}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  {dim: Spec }  
+
+ {dim:  RUN    STATUS    STARTED   TOOK  KIND     COST  SUMMARY}
+{bg:selbg:▌}{c250,bg:selbg:✓}{bg:selbg: rhn23  done      48s ago     1s  reply   $0.12                                                             }
+ {dim:✓} rnu6p  done      51s ago     2s  run     $0.10  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open}  [a] attach     {dim:tab next tab}  {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

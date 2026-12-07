@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                    ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Stats  by job [item] day run                                                                    last 30 days
+ $34.47 in 193 runs · start-up 51% of the cost · 11 failed · 145 refused
+ cost a day  ▁▂▁▂·▃▁▃▄▁▁··▃▂█·▁··▁▃▃▁▅▄·▁▂▄ max $4.13 · 21 Oct
+
+   KEY          TITLE                                              RUNS  RETRIES     COST  TO DONE  REFUSED
+▌✓ sample:0150  Persist the selection across reloads                  5        1    $0.96   35m12s        4   
+ ✓ sample:0127  Count the open questions per column                   5        1    $0.93    1h06m        3
+ ✓ sample:0117  Show who moved a card                                 5        1    $0.92   38m30s        3
+ ✓ sample:0149  Export the board as Markdown                          4        0    $0.91   22m23s        0
+ ✓ sample:0152  Show who moved a card                                 4        1    $0.91   33m21s        6
+ ✓ card:0001    Board TUI lists the columns and their cards           8        2    $0.89   10m33s        2
+ ✓ sample:0138  Limit the work in progress per column                 4        1    $0.87   18m41s        8
+ ✓ sample:0136  Card templates                                        4        1    $0.86   21m50s        3
+ ✓ sample:0128  Show the build log of a card                          5        1    $0.86    1h15m        4
+ ✓ sample:0145  Keyboard help overlay                                 4        0    $0.85   14m24s        4
+ ✓ sample:0141  Search cards by title                                 4        0    $0.85    1h08m        3
+ ✓ sample:0139  Show blocked cards                                    5        1    $0.83    1h04m        8
+ ✓ sample:0151  Wrap long card titles                                 4        0    $0.83    1h09m        2
+ ✓ sample:0137  Attach screenshots to a card                          4        1    $0.82   32m02s       11
+ ? sample:0157  Link a card to its pull request                       6        0    $0.82     open        2
+ ✓ sample:0146  Sort cards by age                                     3        0    $0.80   13m14s        3
+   ↓ 31 more
+ Persist the selection across reloads
+ sample:0150 · done in 35m12s, 1 retry · first checked 30 Oct
+   board-groom     $0.02  ✓
+   board-build     $0.50  ✗ ✓
+   board-review    $0.45  ✓ ✓
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] runs  [tab] by day     f period  / filter  esc jobs  ? keys

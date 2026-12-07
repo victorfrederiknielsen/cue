@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run r3b5h}{dim: · }qa-long                                                         {dim:✓} done{dim: · took 3s · $0.15 · 6m ago}
+ {dim:✓} QA deploy-5: 0008                                                                      {dim:deploy:55b2849a8870} 
+
+  {dim:Message}    {bold:[}{bold:Tools 16 · }{red,bold:2 refused}{bold:]}   
+ {dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+   22:09:04  Bash                  cue report probe                                                        
+   22:09:04  Read                  run/input.json                                                          
+   22:09:05  Bash                  cue report started item:i4cpj                                           
+   22:09:05  Read                  /private/tmp/cue-runview/w/board/done/0008-serve-the-board-as-a-web-pag…
+   22:09:05  Read                  /private/tmp/cue-runview/w/cmd/cueboard/serve.go                        
+   22:09:05  browser navigate      http://127.0.0.1:7471/                                                  
+   22:09:05  browser snapshot                                                                              
+   22:09:05  browser click         link 0008                                                               
+{bg:selbg:▌}{red,bg:selbg:✗}{bg:selbg: 22:09:05  browser evaluate      () => document.title                                               }{red,bg:selbg:refused} 
+   22:09:05  browser navigate      http://127.0.0.1:7471/card/9999                                         
+ {red:✗} 22:09:05  Bash                  curl -s -o /dev/null -w %{http_code} http://127.0.0.1:7471/card/…  {red:refused}
+   22:09:05  browser resize        375 × 800                                                               
+   22:09:05  browser take screensh…full page                                                               
+   22:09:05  browser close                                                                                 
+   22:09:05  Bash                  cue report summary "6 checks, 0 cards filed"                            
+   22:09:06  Bash                  cue report done item:i4cpj                                              
+
+
+
+ {red:✗ refused}{dim: · rule mcp}
+   MCP tool mcp__playwright__browser_evaluate is not in the policy
+   {dim:mcp__playwright__browser_evaluate · () => document.title}
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[a] attach}  [L] log     {dim:tab message}  {dim:j/k move}  {dim:esc back}  {dim:? keys}

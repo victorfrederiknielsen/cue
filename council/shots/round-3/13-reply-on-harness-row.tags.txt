@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND         JOB            WHAT}
+ {amber:?} {amber:question}     review-prs     Approve with the open nit on line 42?
+ {red:!} {red:stuck}        triage-issues  the run ended without reporting this item
+ {red:!} {red:stuck}        review-prs     the PR is a draft
+{bg:selbg:▌}{red,bg:selbg:✗} {red,bg:selbg:invalid}{bg:selbg:      broken         policy.commands "curl" sends data off this machine; move it to policy.egress; …}
+
+ {dim:broken.yaml}
+  policy.commands "curl" sends data off this machine
+  move it to policy.egress
+  trigger.every must be at least 30s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+nothing here waits for a reply
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[e] edit}  [D] delete     {dim:/ filter}  {dim:esc back}  {dim:? keys}

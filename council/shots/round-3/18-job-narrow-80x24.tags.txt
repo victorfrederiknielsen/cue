@@ -1,0 +1,24 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                             {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:nightly-digest}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  
+
+ {dim:RUN    STATUS     STARTED  TOOK   SUMMARY}
+ {dim:no runs yet}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[n] run now}     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

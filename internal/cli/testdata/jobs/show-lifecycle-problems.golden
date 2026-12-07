@@ -1,0 +1,6 @@
+lifecycle:flow  2 jobs
+▲ lifecycle: stage "a" hands over to "zz": no such job
+file     /jobs/flow.lifecycle.yaml
+stages
+  1 a
+  2 b

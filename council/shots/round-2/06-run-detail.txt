@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rtxvh · review-prs   needs you
+ started 17:50 · took 4s
+
+ ITEM   STATUS    SOURCE
+▌iukjj  waiting   pr:acme/web#1202:opened-ask                                                                 
+ ih7sm  stuck     pr:acme/api#88:opened-fail
+ id3s6  done      pr:acme/web#1201:opened
+ i7fiy  done      pr:acme/api#90:opened
+
+ item iukjj · pr:acme/web#1202:opened-ask · Refactor auth middleware
+ ? Approve with the open nit on line 42?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+the item waits for your answer
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [d] dismiss  [L] log     esc back  ? keys

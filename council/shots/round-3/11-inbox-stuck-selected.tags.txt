@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND         JOB            WHAT}
+ {amber:?} {amber:question}     review-prs     Approve with the open nit on line 42?
+{bg:selbg:▌}{red,bg:selbg:!} {red,bg:selbg:stuck}{bg:selbg:        triage-issues  the run ended without reporting this item                                      }
+ {red:!} {red:stuck}        review-prs     the PR is a draft
+ {red:✗} {red:invalid}      broken         policy.commands "curl" sends data off this machine; move it to policy.egress; …
+
+ {dim:item iazy3 · last run renmf · 1 try · 17:55}
+  issue:acme/web#77-quiet
+  {red:! }the run ended without reporting this item
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:cue does not retry it by itself}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [⏎] open run     {dim:/ filter}  {dim:esc back}  {dim:? keys}

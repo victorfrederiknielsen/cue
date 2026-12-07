@@ -1,0 +1,32 @@
+cue · 6 jobs · 0 running · machine 0/4  harness:claude-code unhealthy                 ● 5 need you [i]  [?] keys
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+job:review-prs  Runs  Items  [Gate log]  
+ 17:42  quiet   0 items · 0 new                                                                               
+ 17:42  items   4 new · 4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› the gate log: one row per check · tab switches to runs
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] open  [tab] tab  [n] run  [c] check  [r] reply  [a] attach  [R] retry  [x] cancel  [d] dismiss  [L] log
+[/] filter  [esc] back

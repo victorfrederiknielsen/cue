@@ -1,0 +1,59 @@
+# Triages each Backlog.md task with the status Idea on main that has no plan yet: sizes it,
+# and plans the stage documents (prd, ux, engineering) and the personas of each council.
+# Opens a PR that adds docs/specs/<task>/plan.md. Merging the PR approves the plan; a
+# simple idea goes straight to spec-draft.
+# Install: contrib/dev-cue/install.sh triage, then cue validate, cue check, cue resume.
+#
+# Needs: node 22.18 or later in config.yaml's path, and the CUE_DEV_TOKEN source in
+# ~/.config/cue/config.yaml. See contrib/dev-cue/README.md, "Install".
+version: 1
+skill: triage
+model: sonnet
+vars:
+  # The most rounds that a plan may give a council: positions, then one review. The gate
+  # lowers a plan's higher number to it, and the PR says so.
+  max_rounds: 2
+  # Revisions: a writer requests changes on a plan PR, and the job runs again with the
+  # comments (docs/specs/cue-4.2.md). The lifecycle sets app_id, which turns them on.
+  # The most revisions on one PR, 0 to 10; 3 without this line. 0 turns revisions off.
+  # 10, the most: each revision answers a person's review.
+  max_revisions: 10
+
+# See contrib/dev-cue/README.md, "Triggers".
+trigger:
+  every: 30m
+  webhook:
+    secret: github-hook
+    signature: github
+    events: [push, pull_request_review]
+gate:
+  file: triage.gate.ts
+  timeout: 1m
+  hook_timeout: 5m
+
+harness: claude-code
+permission: auto
+
+policy:
+  read:
+    - "~/.local/share/cue-dev/**"
+  commands:
+    - "cd"
+    - "ls"
+    - "cat"
+    - "head"
+    - "tail"
+    - "wc"
+    - "grep"
+    - "git log"
+    - "git show"
+    - "git diff"
+    - "git grep"
+    - "git ls-files"
+    - "git rev-parse"
+  skills: [triage]
+
+limit:
+  timeout: 20m
+  max_cost: 20.00
+  daily_cost: 100.00

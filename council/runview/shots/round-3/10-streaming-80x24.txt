@@ -1,0 +1,24 @@
+cue  6 jobs · 1/4 running                                        ◆ 2 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ run rynvc · qa-stream                                           ⠧ running · 10m
+ ⠧ QA deploy-7: 0010, 0011                                   deploy:9c1e07d2aa41
+
+ [Message]    Tools 274 · 18 refused
+ ──────────────────────────────────────────────────────────────────────────────
+  I'm QA-ing deploy-7. I'll walk every column and card, then the narrow
+  layout.
+  Card 9004 renders; checked 4 pages so far.
+  Card 9002 renders; checked 8 pages so far.
+  Card 9000 renders; checked 12 pages so far.
+  Card 9004 renders; checked 16 pages so far.
+  Card 9002 renders; checked 20 pages so far.
+  Card 9000 renders; checked 24 pages so far.
+  Card 9004 renders; checked 28 pages so far.
+  Card 9002 renders; checked 32 pages so far.
+  Card 9000 renders; checked 36 pages so far.
+                                                               ↓ 22 more lines
+ latest note Card 9004 renders; checked 124 pages so far.
+ → browser navigate http://127.0.0.1:7471/card/9001 · 2s ago
+
+────────────────────────────────────────────────────────────────────────────────
+[T] take over  [x] cancel     tab tools  j/k scroll  esc back  ? keys

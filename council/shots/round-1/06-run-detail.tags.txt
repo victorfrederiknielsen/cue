@@ -1,0 +1,32 @@
+{bold:cue}{dim: · 6 jobs · 0 running · machine 0/4}  {red:harness:claude-code unhealthy}                 {amber,bold:● 5 need you [i]}{dim:  [?] keys}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:run:refj2}{dim: · job:review-prs · run · exec}  {green:done     }{amber: · needs you}
+{dim:key review-prs · $0.0000}
+{dim:items}
+{bg:selbg,bold:  item:iia4t   }{green,bg:selbg,bold:done     } pr:acme/web#1201:opened                                                              
+  item:ij6e6   {amber:waiting  } pr:acme/web#1202:opened-ask · {amber:Approve with the open nit o…}
+{amber:  item:ir3pi   }{red:stuck    } pr:acme/api#88:opened-fail · {red:the PR is a draft}
+  item:izukf   {green:done     } pr:acme/api#90:opened
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{blue:› item:iia4t is done}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:[j/k] items  [r] reply  [a] attach  [x] cancel  [R] retry  [d] dismiss  [L] log  [esc] back}

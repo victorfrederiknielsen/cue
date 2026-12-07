@@ -1,0 +1,32 @@
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+            {dim:╭────────────────────────────────────────────────────────────────────────────────────╮}            
+            {dim:│} {red,bold:Delete job ask-claude?}                                                             {dim:│}            
+            {dim:│} This dismisses 1 open item and deletes its file. Its run history stays.            {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:type ask-claude to confirm}                                                         {dim:│}            
+            {dim:│} ›                                                                                  {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:[⏎] delete  esc cancel}                                                             {dim:│}            
+            {dim:╰────────────────────────────────────────────────────────────────────────────────────╯}            
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              

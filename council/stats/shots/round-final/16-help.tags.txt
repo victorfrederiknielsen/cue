@@ -1,0 +1,32 @@
+{bold:cue}{dim:  3 jobs}                                                                                    {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+
+  Keys (each key means one thing on every screen)
+
+  j k ↑ ↓   move                      /        filter the list (Stats runs: denied calls too)
+  ⏎         open                      esc      back
+  tab       next tab or pivot         i        inbox
+  n         run the job now           c        check the gate (dry run)
+  r         reply (one form)          a        attach to an ended run
+  R         retry                     x        cancel the run
+  d         dismiss                   L        log of the selected object
+  p         pause the job             u        resume the job (your pause)
+  P         pause all                 U        resume all
+  h         clear a hold              g        test the guard
+  e         edit the job file         N        new job
+  D         delete the job (asks for its name)
+  T         take over a running run: stop it and open its session
+  s         stats: cost, tokens, refusals by job, item, day, run
+  f         the period of the stats: 30, 7, 90 days, or all
+  ⏎         send a one-field form     ctrl+s   send a form with fields
+  tab       next field in a form      q        quit
+
+  Jobs     {green:●} active   {blue:⠋} running   {dim:⏸} paused   {red:▲} stopped by cue   {red:✗} invalid
+  Items    {amber:?} question   {violet:~} unsure   {red:!} stuck   {blue:○} ready   {dim:✓} done   {blue:⠋} in flight
+  Inbox    {amber:?} question   {amber:↻} asked again   {violet:~} unsure   {red:!} stuck   {red:▲} hold   {red:✗} invalid
+  Runs     {dim:✓} done   {red:✗} failed   {dim:–} canceled   {amber:?} question   {red:!} leaked   {blue:⠋} running
+  Stats    tab: job › item › day › run   {dim:·} no cost that day   █ start-up   {dim:░} the rest of the cost
+           {dim:–} job file removed   {dim:n/a} no record of the token use
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:any key closes the help}

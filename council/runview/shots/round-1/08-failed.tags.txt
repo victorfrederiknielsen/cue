@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rrhcw}{dim: · }broken                                                        {red:✗} {red:failed}{dim: · took 2s · $0.09 · 6m ago}
+ {red:!} Show the move count on the card page                                                     {dim:card:0010@ready#1} 
+
+ {bold:[}{bold:Message}{bold:]}    {dim:Tools 6}    
+ {dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+  {red:✗ }item: The build of card 0010 failed: TestServeMove expects 303 and gets 500, because bin/board is not on
+      the test's PATH.
+
+  I'm building card 0010. First the tests.
+
+  The build of card 0010 failed: TestServeMove expects 303 and gets 500, because bin/board is not on the
+  test's PATH.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:cue does not retry it by itself}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [L] log     {dim:tab tools}  {dim:j/k scroll}  {dim:esc back}  {dim:? keys}

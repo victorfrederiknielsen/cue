@@ -1,0 +1,32 @@
+{bold:cue}{dim:  3 jobs}                                                                                    {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{dim:job} {dim:item} {dim:day} {bold:[run]}  board-build › sample:0147                                         {dim:last 30 days}
+ {bold:$0.60} in 2 runs{dim: · }1 failed{dim: · }5 refused{dim: · }start-up 58% of the cost
+ {dim:cost a day}  {dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}█{dim:·}{dim: max $0.60 · 3 Nov}
+
+ {dim:  RUN    JOB          STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED}
+ {dim:✓} sqbr7  board-build  35h ago  run      2m32s   $0.45     49.9k    4.6k        1
+{bg:selbg:▌}{red,bg:selbg:✗}{bg:selbg: spvic  board-build  35h ago  run      1m09s   $0.15     36.9k     547        4                             }
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:Filter cards by label}
+ {dim:run spvic · board-build · 3 Nov 07:38 · sonnet-5-5}
+   {red:✗ }the item failed
+   start-up 36.9k ($0.15) · cache read 0 · output 547 · 2 turns · 1 tool call
+   {red:denied}  Bash rm -rf .wt/old
+   {red:denied}  Bash curl -s https://proxy.golang.org/github.com/charmbracelet/bubbletea/@v/list
+   {red:denied}  Bash curl -s https://proxy.golang.org/github.com/charmbracelet/bubbletea/@v/list
+   {dim:and 1 more refused}
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open run}  [tab] by job  [f] last 7 days     {dim:/ filter}  {dim:esc by item}  {dim:? keys}

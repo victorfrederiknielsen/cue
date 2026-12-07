@@ -1,0 +1,16 @@
+cue  3 jobs                        ◆ 2 in inbox  i
+──────────────────────────────────────────────────
+ Stats  by [job] item day run        last 30 days
+ $26.79 in 148 runs · 10 failed · 121 refused · s…
+ cost a day  ··█▂·▁··▁▁▁▃··▁▅▄ max $3.84 · 21 Oct
+
+   JOB           RUNS     COST  START-UP
+▌⏸ board-build     57   $15.46       49%          
+ ⏸ board-review    51   $10.83       56%
+   ↓ 2 more
+ board-build
+   ██████████▓▓▓▓▓▓▓▓▓▓  start-up 49% · the rest
+
+──────────────────────────────────────────────────
+[⏎] items  [tab] by item  [f] last 7 days
+/ filter  esc jobs  ? keys

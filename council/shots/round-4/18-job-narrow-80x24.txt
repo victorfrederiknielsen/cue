@@ -1,0 +1,24 @@
+cue  6 jobs  ▲ claude-code unhealthy                             ◆ 4 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ nightly-digest   [Runs]   Items    Gate log   
+
+ no runs yet · n runs the job now
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+[n] run now     tab next tab  / filter  esc back  ? keys

@@ -1,0 +1,45 @@
+# The lifecycle of the dev-cue jobs: one task from Idea to Done. Each job lists its values
+# in its own file; a value here applies to every job below, and a job's own value wins.
+# review and auto-merge are not stages of this flow, so they stay outside it.
+# A handover runs nothing: the jobs still start each other through their own triggers.
+# Install: cue install lifecycle:dev-cue --from contrib/dev-cue, or contrib/dev-cue/install.sh
+# for a partial install. Check it with cue validate lifecycle:dev-cue.
+version: 2
+name: dev-cue
+description: One task from Idea to Done
+vars:
+  repo: victorfrederiknielsen/cue
+  # A clone outside ~/Documents: launchd agents cannot read ~/Documents.
+  clone: ~/.local/share/cue-dev/cue
+  branch: main
+  # The App ID that app-token.sh uses. Revisions need it: without it, a job reports no
+  # revise item.
+  app_id: "5643240"
+limit:
+  # Two tasks at once. The gate gives each item its task ID as its key, so the runs of one
+  # task never overlap.
+  max_runs: 2
+  max_items: 1
+  max_attempts: 2
+cwd: ~/.local/share/cue-dev
+secrets: [CUE_DEV_TOKEN]
+stages:
+  - job: triage
+    approve: merge
+    # A plan with no stages goes straight to spec-draft.
+    then: [council-prd, council-ux, council-engineering, spec-draft]
+  - job: council-prd
+    approve: merge
+    then: [spec-draft]
+  - job: council-ux
+    approve: merge
+    then: [spec-draft]
+  - job: council-engineering
+    approve: merge
+    then: [spec-draft]
+  - job: spec-draft
+    approve: merge
+    then: [build]
+  - job: build
+    approve: review
+    then: []

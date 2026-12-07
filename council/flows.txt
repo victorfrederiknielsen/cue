@@ -1,0 +1,85 @@
+# The flows the council reviews. Run: council/capture.sh <round>
+# Navigation first; the actions at the end change the sample daemon.
+# Inbox order is fixed: question, stuck (triage-issues), stuck (review-prs), harness, invalid.
+size 110 32
+shot 00-start
+key esc
+shot 01-jobs-first-open
+key j
+key j
+key j
+shot 02-jobs-review-prs-selected
+key enter
+shot 03-job-runs
+key tab
+shot 04-job-items
+key tab
+shot 05-job-gate-log
+key tab
+key enter
+shot 06-run-detail
+key esc
+key esc
+key k
+key k
+shot 07-jobs-invalid-selected
+key j
+shot 08-jobs-paused-selected
+key i
+shot 09-inbox
+key enter
+shot 10-inbox-open-question
+key esc
+key j
+shot 11-inbox-stuck-selected
+key enter
+shot 11b-inbox-open-stuck
+idle
+key esc
+key k
+key r
+shot 12-reply-form
+key esc
+key j
+key j
+key j
+key r
+shot 13-reply-on-harness-row
+idle
+key /
+type acme/api
+key enter
+shot 14-inbox-filtered
+key esc
+key esc
+key k
+key k
+key k
+key D
+shot 15-delete-form
+key esc
+key ?
+shot 16-help
+key x
+size 80 24
+shot 17-jobs-narrow-80x24
+key j
+key j
+key enter
+shot 18-job-narrow-80x24
+key esc
+key i
+shot 18b-inbox-narrow-80x24
+key esc
+size 110 32
+key j
+key p
+shot 19-after-pause
+idle
+key u
+key i
+key r
+type Yes, approve it
+key ctrl+s
+wait 3000
+shot 20-after-reply

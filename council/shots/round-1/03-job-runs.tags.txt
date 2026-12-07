@@ -1,0 +1,32 @@
+{bold:cue}{dim: · 6 jobs · 0 running · machine 0/4}  {red:harness:claude-code unhealthy}                 {amber,bold:● 5 need you [i]}{dim:  [?] keys}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:job:review-prs}  {bold:[Runs]}  {dim:Items}  {dim:Gate log}  
+{dim:  RUN         KIND    STATUS    FLAGS      START  TIME    COST     REASON}
+{bg:selbg,bold:  run:refj2   run     }{green,bg:selbg,bold:done     } {amber:needs you} 17:42  3s      $0.00    Reviewed the…                               
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{blue:› run:refj2 needs you: r answers its questions · a attaches to its session}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:[⏎] open  [tab] tab  [n] run  [c] check  [r] reply  [a] attach  [R] retry  [x] cancel  [d] dismiss  [L] log}
+{dim:[/] filter  [esc] back}

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:2/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:[Jobs}{bold:]}   Runs{dim: · }{blue:2 running}
+
+ {dim:  JOB        TRIGGER   STATE               LAST RUN    TODAY}
+{bg:selbg:▌}{green,bg:selbg:●}{bg:selbg: ask        every 1h  next in 59m         }{c250,bg:selbg:✓} {c250,bg:selbg:35s ago}{bg:selbg:   $0.21                                                 }
+ {amber:?} ask-open   every 1h  {amber:waits for you}       {amber:?} {dim:33s ago}   $0.10
+ {red:▲} broken     every 1h  failures hold       {red:✗} {dim:11s ago}   $0.27
+ {green:●} guarded    every 1h  next in 59m         {dim:✓} {dim:8s ago}    $0.37
+ {blue:⠹} qa-long    every 1h  {blue:running}             {blue:⠹} {dim:2s ago}    $0.62
+ {blue:⠹} qa-stream  every 1h  {blue:running} · 1 queued  {blue:⠹} {dim:31s ago}   $0.00
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:ask}
+ {dim:every 1h · command gate · last check 38s ago · normal priority}
+   {dim:37s ago   }items   1 item
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[n] run now}  [c] check  [p] pause  [⏎] open     {dim:tab runs}  {dim:i inbox}  {dim:s stats}  {dim:N new}  {dim:? keys}  {dim:q quit}

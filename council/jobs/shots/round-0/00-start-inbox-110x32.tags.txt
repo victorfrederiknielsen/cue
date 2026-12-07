@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}{dim: · 1 queued}                                                              {dim:◆ 5 in inbox}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND          JOB       TITLE                         WHAT                                            AGE}
+{bg:selbg:▌}{amber,bg:selbg:?}{bg:selbg: question      ask-open  QA deploy-8: 0011             Every move button on the QA copy answers 500… }{c250,bg:selbg:  45s}  
+ {red:!} stuck         broken    manual run                    go test fails in cmd/cueboard: TestServeMove… {dim:  26s}
+ {red:!} stuck         broken    manual run                    go test fails in cmd/cueboard: TestServeMove… {dim:  31s}
+ {red:!} stuck         broken    Show the move count on the …  go test fails in cmd/cueboard: TestServeMove… {dim:  50s}
+ {red:▲} hold          broken                                  failures: 3 failed runs in a row; last: The …      
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:QA deploy-8: 0011}
+ {dim:asked 45s ago · d41f0a9b7c22 · run r2rbu}
+   {amber:? }Every move button on the QA copy answers 500 with the body 'move 9005 review:'. The copy has no
+   bin/board, which the app runs to move a card. Should the gate copy bin/board into the QA folder, then I
+   retest?
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open run  [d] dismiss     {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

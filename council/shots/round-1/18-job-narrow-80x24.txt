@@ -1,0 +1,24 @@
+cue · 6 jobs · 0 running · machine 0/4  harness:claude-code unhealthy ● 5 need you [i]  [?] keys
+────────────────────────────────────────────────────────────────────────────────
+job:review-prs  [Runs]  Items  Gate log  
+  RUN         KIND    STATUS    FLAGS      START  TIME    COST     REASON
+  run:refj2   run     done      needs you 17:42 …                               
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› run:refj2 needs you: r answers its questions · a attaches to its session
+────────────────────────────────────────────────────────────────────────────────
+[⏎] open  [tab] tab  [n] run  [c] check  [r] reply  [a] attach  [R] retry
+[x] cancel  [d] dismiss  [L] log  [/] filter  [esc] back

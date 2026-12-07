@@ -1,0 +1,30 @@
+{bold:cue}{dim:  5 jobs}                                                                              {dim:inbox empty}
+{dim:────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:[Jobs}{bold:]}   Runs
+
+ {dim:  JOB      TRIGGER              STATE          TODAY}
+{bg:selbg:▌}{green,bg:selbg:●}{bg:selbg: alpha    every 5m             active         $0.25 of $5                                         }
+ {dim:⏸} {dim:bravo    every 1h             paused         $0.00}
+ {red:▲} charlie  every 30m + webhook  budget hold    $5.02 of $5
+ {amber:?} delta    every 10m            {amber:waits for you}  $0.00
+ {red:✗} echo                          invalid
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:alpha}
+ {dim:every 5m · command gate}
+
+{dim:────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[n] run now}  [c] check  [p] pause  [⏎] open  [v] card     {dim:tab runs}  {dim:s stats}  {dim:N new}  {dim:? keys}  {dim:q quit}

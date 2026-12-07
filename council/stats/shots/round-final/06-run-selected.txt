@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                    ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Stats  board-build › sample:0114 › runs                                                         last 30 days
+ $0.58 in 2 runs · start-up 55% of the cost · 1 failed · 6 refused
+ cost a day  all on 6 Oct
+
+   RUN    STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED
+ ✓ snexz  29d ago  run      2m34s   $0.41     38.9k    4.2k        1
+▌✗ snz6n  29d ago  run      1m07s   $0.17     40.6k     594        5                                          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Export the board as Markdown
+ run snz6n · board-build · 6 Oct 05:52 · sonnet-5-5
+   ✗ failed · go vet: main.go:88: unreachable code
+   start-up 40.6k ($0.16) · output 594 · 2 turns · 1 tool call · cache read 0
+   denied  ×3 Bash git commit -S -m 'card done'
+   denied  ×2 Bash rm -rf .wt/old
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] open run     f period  / filter  esc by item  ? keys

@@ -1,0 +1,23 @@
+size 110 32
+run r3b5h
+shot 01-long-message-110x32
+size 80 24
+shot 02-long-message-80x24
+size 160 44
+shot 03-long-message-160x44
+size 110 32
+run rynvc
+shot 04-streaming
+wait 5000
+shot 05-streaming-5s-later
+run rc2sa
+shot 06-guard-refusals
+run rutf5
+shot 07-needs-you
+run rrhcw
+shot 08-failed
+run r6t97
+shot 09-reply
+size 80 24
+run rynvc
+shot 10-streaming-80x24

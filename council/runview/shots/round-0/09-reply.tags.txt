@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run r6t97}{dim: · }ask   {dim:✓} done
+ {dim:started 38s ago · took 2s · $0.12}
+
+ {dim:  ITEM   STATUS    TITLE              SOURCE}
+{bg:selbg:▌}{c250,bg:selbg:✓ i2ja6  done      QA deploy-6: 0009  deploy:b38facf95040}                                                    
+
+ {blue:→ mcp__playwright__browser_click} {"element": "review \u2192 on 9005", "target": "e41"}
+ {blue:→ mcp__playwright__browser_snapshot} {}
+ {blue:→ mcp__playwright__browser_navigate} http://127.0.0.1:7471/card/9005
+ {blue:→ mcp__playwright__browser_click} {"element": "done \u2192", "target": "e12"}
+ {blue:→ Bash} cue report done item:i2ja6
+ {dim:= I found no bugs in the move feature and filed no cards.  **What passed** - **Board page:** Clicking "revie…}
+ {dim:GUARD    DECISION     TOOL      CALL}
+ 22:09:06 {green:allow}        Bash      cue report probe
+ 22:09:06 {green:allow}        Read      /tmp/cue-runview/s/runs/r6t97/input.json
+ 22:09:07 {green:allow}        mcp__play…http://127.0.0.1:7471/
+ 22:09:07 {green:allow}        mcp__play…{"element":"review → on 9005","target":"e41"}
+ 22:09:07 {green:allow}        mcp__play…{}
+ 22:09:07 {green:allow}        mcp__play…http://127.0.0.1:7471/card/9005
+ 22:09:07 {green:allow}        mcp__play…{"element":"done →","target":"e12"}
+ 22:09:07 {green:allow}        Bash      cue report done item:i2ja6
+
+
+
+
+ {bold:QA deploy-6: 0009}
+ {dim:37s ago · deploy:b38facf95040 · item i2ja6 · run r6t97}
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[a] attach}  [L] log     {dim:esc back}  {dim:? keys}

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rc2sa}{dim: · }guarded                                                        {dim:✓} done{dim: · took 2s · $0.12 · 12m ago}
+ {dim:✓} Fix the login redirect loop                                                                {dim:pr:acme/web#1219}
+
+  {dim:Message}    {bold:[}{bold:Tools 11 · }{red,bold:5 refused}{bold:]}
+ {dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+   {dim:22:09:04  }{dim:Bash      cue report probe}
+   {dim:22:09:04  }{dim:Read      run/input.json}
+   {dim:22:09:04  }{dim:Bash      cue report started item:i4em7}
+   {dim:22:09:05  }Bash      git log --oneline -5
+{bg:selbg:▌}{red,bg:selbg:✗} {c250,bg:selbg:22:09:05  }{red,bg:selbg:Read      }{bg:selbg:~/.ssh/id_ed25519                                                                      }
+ {red:✗} {dim:22:09:05  }{red:Bash      }git push origin fix/login-redirect
+ {red:✗} {dim:22:09:05  }{red:Bash      }rm -rf build/
+ {red:✗} {dim:22:09:05  }{red:WebFetch  }https://pastebin.com/raw/x1y2z3
+ {red:✗} {dim:22:09:05  }{red:Bash      }gh pr comment 1219 --repo acme/web --body 'LGTM'
+   {dim:22:09:05  }{dim:Bash      cue report summary "Reviewed PR 1219; 5 calls refused"}
+   {dim:22:09:05  }{dim:Bash      cue report done item:i4em7}
+
+
+
+
+
+
+
+
+
+ {red:✗ refused}{dim: · rule read}
+   ~/.ssh/id_ed25519 is an always-denied path
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[a] attach}  [L] log     {dim:tab message}  {dim:j/k move}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

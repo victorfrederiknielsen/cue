@@ -1,0 +1,20 @@
+? 1 triage               merge   1 waits for you
+    → council-prd          after you merge its PR
+    → council-ux           after you merge its PR
+    → council-engineering  after you merge its PR
+    → spec-draft           after you merge its PR
+● 2 council-prd          merge   —
+    → spec-draft           after you merge its PR
+● 3 council-ux           merge   —
+    → spec-draft           after you merge its PR
+⠋ 4 council-engineering  merge   1 running
+    → spec-draft           after you merge its PR
+● 5 spec-draft           merge   —
+    → build                after you merge its PR
+▲ 6 build                review  2 queued · 1 stuck
+    ↺ build   a Ready task to build
+    ↺ fix     a build PR whose CI failed
+    ↺ ask     a build PR whose CI failed after the last fix round, or into…
+    ↺ revise  a writer requested changes on a build PR
+    ↺ merge   a build PR whose merge with main conflicts
+    → end                  after a review passes

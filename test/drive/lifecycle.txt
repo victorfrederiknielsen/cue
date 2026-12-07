@@ -1,0 +1,42 @@
+# The lifecycle screens of the Jobs tab (UX document: screens 2 to 6), on test/jobs-fixture.sh.
+# Run the fixture, export its CUE_HOME and CUE_CONFIG, and then:
+#   CUE_DRIVE_SCRIPT=test/drive/lifecycle.txt CUE_DRIVE_OUT=/tmp/cue-jobs/shots go test ./internal/tui -run TestDrive
+# For screen 6, break the lifecycle file first, with the line that the fixture prints.
+
+size 80 24
+# The TUI opens on the inbox when something waits: go back to the Jobs tab.
+key esc
+# The heading is the first row: k stops there.
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+key k
+shot heading-80x24
+size 100 30
+shot heading-100x30
+size 80 24
+# A job of the lifecycle: the handover and the sources of its values.
+key j
+key j
+key j
+shot job-80x24
+key k
+key k
+key k
+# p pauses the whole lifecycle, and u resumes it.
+key p
+shot paused-80x24
+key u
+shot resumed-80x24

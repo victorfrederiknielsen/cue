@@ -1,0 +1,32 @@
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+            ╭────────────────────────────────────────────────────────────────────────────────────╮            
+            │ Reply to run r29uw                                                                 │            
+            │ One reply answers every question and resumes the run.                              │            
+            │                                                                                    │            
+            │ Refactor auth middleware                                                           │            
+            │ Approve with the open nit on line 42?                                              │            
+            │ ›                                                                                  │            
+            │                                                                                    │            
+            │ [⏎] send  esc cancel                                                               │            
+            ╰────────────────────────────────────────────────────────────────────────────────────╯            
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              

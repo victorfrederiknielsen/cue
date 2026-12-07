@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:2/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+  Jobs   {bold:[Runs}{dim: · }{blue:2 running}{bold:]}
+
+ {dim:      WHEN  JOB        WHAT                                                          STATUS     TOOK     COST}
+{bg:selbg:▌}{blue,bg:selbg:⠋} {c250,bg:selbg:  0s ago}{bg:selbg:  qa-long    }{c250,bg:selbg:attach · }{bg:selbg:QA deploy-11: 0015                                   running   }{c250,bg:selbg:   0s}         
+ {dim:✓} {dim:  7s ago}  guarded    Rate-limit the signup endpoint                                {dim:done}      {dim:   2s}  {dim:  $0.12}
+ {dim:✓} {dim:  9s ago}  qa-long    QA deploy-11: 0015                                            {dim:done}      {dim:   3s}  {dim:  $0.15}
+ {red:✗} {dim: 10s ago}  broken     Move a card left with the h key                               {red:failed}    {dim:   2s}  {dim:  $0.09}
+ {dim:✓} {dim: 12s ago}  qa-long    QA deploy-10: 0013, 0014                                      {dim:done}      {dim:   3s}  {dim:  $0.15}
+ {dim:✓} {dim: 13s ago}  guarded    Bump lodash in web to 4.17.21                                 {dim:done}      {dim:   2s}  {dim:  $0.12}
+ {red:✗} {dim: 15s ago}  broken     Add a move counter to the card page                           {red:failed}    {dim:   2s}  {dim:  $0.09}
+ {dim:✓} {dim: 16s ago}  qa-long    QA deploy-9: 0012                                             {dim:done}      {dim:   2s}  {dim:  $0.15}
+ {blue:⠋} {dim: 30s ago}  qa-stream  QA deploy-7: 0010, 0011                                       running   {dim:  30s}
+ {amber:?} {dim: 32s ago}  ask-open   QA deploy-8: 0011                                             {amber:question}  {dim:   2s}  {dim:  $0.10}
+ {dim:✓} {dim: 34s ago}  ask        {dim:reply · }QA deploy-6: 0009                                     {dim:done}      {dim:   1s}  {dim:  $0.12}
+ {dim:✓} {dim: 36s ago}  qa-long    QA deploy-5: 0008                                             {dim:done}      {dim:   2s}  {dim:  $0.15}
+ {dim:✓} {dim: 36s ago}  guarded    Fix the login redirect loop                                   {dim:done}      {dim:   2s}  {dim:  $0.12}
+ {red:✗} {dim: 36s ago}  broken     Show the move count on the card page                          {red:failed}    {dim:   2s}  {dim:  $0.09}
+ {dim:✓} {dim: 36s ago}  ask        QA deploy-6: 0009                                             {dim:done}      {dim:   2s}  {dim:  $0.10}
+
+
+
+
+
+
+
+ {bold:QA deploy-11: 0015}
+ {dim:run a3s2z · qa-long · attach · started 22:58 · 0s so far}
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open}  [x] cancel     {dim:tab jobs}  {dim:/ filter}  {dim:s stats}  {dim:? keys}  {dim:q quit}

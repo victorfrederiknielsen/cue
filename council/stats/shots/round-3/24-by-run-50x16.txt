@@ -1,0 +1,16 @@
+cue  3 jobs                        ◆ 2 in inbox  i
+──────────────────────────────────────────────────
+ Stats  by job item day [run]        last 30 days
+ $34.47 in 192 runs · start-up 51% · 11 failed
+ cost a day  …·▁··▁▄▄▂█▆·▂▄▇ max $2.70 · 30 Oct
+   RUN    JOB           STARTED    COST
+▌✓ rjrcz  board-review  14m ago   $0.06           
+ ✓ raxus  board-review  14m ago   $0.19
+ ✓ r6xmr  board-build   16m ago   $0.23
+   ↓ 189 more
+ Show cue's state on each card
+ run rjrcz · board-review · reply of run raxus
+   start-up 3.0k ($0.01) · cache read 342.8k
+
+──────────────────────────────────────────────────
+[⏎] open run  [tab] by job     esc jobs  ? keys

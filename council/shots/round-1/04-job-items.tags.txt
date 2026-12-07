@@ -1,0 +1,32 @@
+{bold:cue}{dim: · 6 jobs · 0 running · machine 0/4}  {red:harness:claude-code unhealthy}                 {amber,bold:● 5 need you [i]}{dim:  [?] keys}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:job:review-prs}  {dim:Runs}  {bold:[Items]}  {dim:Gate log}  
+{dim:  ITEM         STATUS    SOURCE ID                                  KEY                  RUN        TRIES}
+{bg:selbg,bold:  item:ij6e6   }{amber,bg:selbg,bold:waiting  } pr:acme/web#1202:opened-ask                review-prs           refj…                
+  item:ir3pi   {red:stuck    } pr:acme/api#88:opened-fail                 review-prs           refj…
+  item:izukf   {green:done     } pr:acme/api#90:opened                      review-prs           refj…
+  item:iia4t   {green:done     } pr:acme/web#1201:opened                    review-prs           refj…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{blue:› item:ij6e6 waits for your answer: r replies · d dismisses}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:[⏎] open  [tab] tab  [n] run  [c] check  [r] reply  [a] attach  [R] retry  [x] cancel  [d] dismiss  [L] log}
+{dim:[/] filter  [esc] back}

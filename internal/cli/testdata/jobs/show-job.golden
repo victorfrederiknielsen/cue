@@ -1,0 +1,7 @@
+lifecycle dev-cue · stage 3 of 6 · merge → spec-draft
+vars
+  repo   acme/x       from lifecycle:dev-cue
+  stage  ux           from job
+secrets  github-hook  from lifecycle:dev-cue
+cwd      /work        from lifecycle:dev-cue
+policy   own; a lifecycle never shares policy

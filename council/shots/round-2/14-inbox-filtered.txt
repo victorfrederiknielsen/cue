@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Inbox  1 of 5
+
+   KIND         JOB             WHAT
+▌! stuck        review-prs      the PR is a draft  pr:acme/api#88:opened-fail                                 
+
+ item:ih7sm
+ pr:acme/api#88:opened-fail · 1 tries, 0 requeues · the PR is a draft
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+filter: acme/api (esc clears)  the item used up its tries; cue does not retry it by itself
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [d] dismiss  [⏎] open run     / filter  esc back  ? keys

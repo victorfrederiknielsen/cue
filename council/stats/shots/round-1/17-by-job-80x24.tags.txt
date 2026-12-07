@@ -1,0 +1,24 @@
+{bold:cue}{dim:  3 jobs}                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{bold:[job]} {dim:item} {dim:day} {dim:run}                                      {dim:last 30 days}
+ {bold:$26.79} in 148 runs{dim: · }10 failed{dim: · }121 refused{dim: · }start-up 52% of the cost
+ {dim:cost a day}  ▁▁▁▁{dim:·}{dim:·}▄▃▁▄▅{dim:·}{dim:·}{dim:·}{dim:·}█▂{dim:·}▁{dim:·}{dim:·}▁▁▁▃{dim:·}{dim:·}▁▅▄{dim: max $3.84 · 21 Oct}
+
+ {dim:  JOB           RUNS  FAILED     COST  PER RUN  START-UP  REFUSED  COST A DAY}
+{bg:selbg:▌}{c250,bg:selbg:⏸}{bg:selbg: board-build     57      10   $15.46    $0.27       49%       78  }{c250,bg:selbg:·}{bg:selbg:▁▁▁▂}{c250,bg:selbg:·}{c250,bg:selbg:·}{bg:selbg:▁▄▄  }
+ {dim:⏸} board-review    51       0   $10.83    $0.21       56%        7  {dim:·}▁▁▁▂{dim:·}{dim:·}▁▃▃
+ {dim:⏸} board-groom     37       0    $0.47    $0.01       61%       28  {dim:·}▁▁▁▁{dim:·}{dim:·}▁▁▁
+ {dim:–} cue-canary       3       0    $0.03    $0.01       48%        8  {dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}▁
+
+
+
+
+
+
+
+ {bold:board-build}
+ {dim:58% of all cost · $0.27 a run · 1m55s a run · 33.1k start-up tokens a run}
+   ██████████▓▓▓▓▓▓▓▓▓▓  start-up 49%{dim: · }the rest 51%
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] items}  [tab] by item  [f] last 7 days     {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

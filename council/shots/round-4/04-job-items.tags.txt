@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red,bold:▲ claude-code unhealthy}                                                           {amber:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {dim: Runs }  {bold:[Items]}  {dim: Gate log }  
+
+ {dim:  ITEM   STATUS    TITLE                     SOURCE                       RUN   TRIES}
+{bg:selbg:▌}{amber,bg:selbg:?}{bg:selbg: icqtz  question  Refactor auth middleware  }{c250,bg:selbg:pr:acme/web#1202:opened-ask}{bg:selbg:  r29uw }{c250,bg:selbg:    0}                        
+ {red:!} iqpen  stuck     WIP: rate limits          {dim:pr:acme/api#88:opened-fail }  r29uw     1
+ {dim:·} i52sr  done      Bump Go to 1.26           {dim:pr:acme/api#90:opened      }  r29uw {dim:    0}
+ {dim:·} iejba  done      Add dark mode toggle      {dim:pr:acme/web#1201:opened    }  r29uw {dim:    0}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:Refactor auth middleware}
+ {dim:item icqtz · pr:acme/web#1202:opened-ask · run r29uw}
+   {amber:? }Approve with the open nit on line 42?
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [d] dismiss     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

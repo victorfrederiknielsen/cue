@@ -1,0 +1,103 @@
+# The checks on pull requests and pushes to main. Merge a pull request that changes code
+# only when "test" passes.
+#
+# Every job runs on ubuntu-latest, and no workflow in this repository may use a macOS
+# runner: GitHub bills macOS minutes at 10 times the Linux rate, and they used up the
+# account's budget. The macOS-only code (launchd, the BSD process table, daemon.log) is
+# tested by test/ci.sh on a Mac before a merge. The runner is not a variable, so no
+# setting can move a job to a macOS runner, and code from a cue/ branch never runs on
+# your own machine.
+#
+# The job "install" runs test/service-e2e.sh on a hosted Ubuntu runner: the Linux service
+# (systemd user units), install, doctor, reinstall with a run in progress, and uninstall.
+# It always runs on ubuntu-latest, also for cue/ branches, because it changes the
+# runner's own user units.
+#
+# A change only to tasks (backlog/) and specs (docs/specs/) has no code to test, so CI
+# does not run. Merge a task or a spec PR without waiting. A change that also touches
+# any other file runs CI as usual.
+name: ci
+
+on:
+  pull_request:
+    paths-ignore: [backlog/**, docs/specs/**]
+  push:
+    branches: [main]
+    paths-ignore: [backlog/**, docs/specs/**]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The Go cache. setup-go installs the toolchain that go.mod pins, so Go downloads no
+# second toolchain. setup-go's own cache is off: its key changes only with go.sum, so it
+# is saved once and never again. Each job restores the newest cache instead. Only the
+# job "test" on a push to main saves one, with a key of its own, so pull requests start
+# from the build cache of main.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: go
+        name: Read the Go toolchain from go.mod
+        run: |
+          v=$(sed -n 's/^toolchain go//p' go.mod)
+          [ -n "$v" ] || v=$(sed -n 's/^go //p' go.mod)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-${{ steps.go.outputs.version }}-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: test/ci.sh
+      - if: github.event_name == 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: go
+        name: Read the Go toolchain from go.mod
+        run: |
+          v=$(sed -n 's/^toolchain go//p' go.mod)
+          [ -n "$v" ] || v=$(sed -n 's/^go //p' go.mod)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ steps.go.outputs.version }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-${{ steps.go.outputs.version }}-
+      - run: go build -o bin/cue ./cmd/cue
+      - run: CUE_SERVICE_E2E=1 test/service-e2e.sh

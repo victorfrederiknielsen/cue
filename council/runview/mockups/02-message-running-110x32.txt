@@ -1,0 +1,26 @@
+cue  6 jobs · 1/4 running                                                                      ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rynvc · qa-stream                                                          ⠏ running · 28s · $0.12 so far
+ ⠏ QA deploy-7: 0010, 0011                                                              deploy:9c1e07d2aa41
+
+ [Message]   Tools 23
+ ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+  I'm QA-ing deploy-7. I'll walk every column and card, then the narrow layout.
+  Card 9004 renders; checked 4 pages so far.
+  Card 9002 renders; checked 8 pages so far.
+
+
+
+
+
+
+
+
+
+
+
+
+
+  → browser snapshot · 2s ago
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[T] take over  [x] cancel     tab tools  j/k scroll  esc back  ? keys

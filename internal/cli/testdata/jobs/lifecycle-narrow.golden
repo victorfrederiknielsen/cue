@@ -1,0 +1,8 @@
+LIFECYCLE dev-cue · 3 jobs · 1 hold · 1 paused · 3 queued · $5.64 today
+JOB            TRIGGER              GATE  MODE     STATE    RUNNING  QUEUED  TODAY    NEXT
+1 triage       every 30m + webhook  kit   auto·0↗  active   —        2       $0.12/5  merge → council-prd +1
+2 council-prd  every 30m + webhook  kit   auto·0↗  paused   —        1       $0.50/5  merge → build
+3 build        every 30m + webhook  kit   auto·0↗  ▲budget  —        —       $5.02/5  review → —
+
+JOB     TRIGGER   GATE  MODE     STATE   RUNNING  QUEUED  TODAY
+backup  every 1h  none  read·0↗  active  —        —       $0.00/5

@@ -1,0 +1,24 @@
+cue  6 jobs · 2/4 running · 1 queued                             ◆ 5 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+  Jobs   [Runs · 2 running]
+
+       WHEN  JOB        WHAT                            STATUS     TOOK     COST
+ ⠋   0s ago  qa-long    attach · QA deploy-11: 0015     running      0s
+ ✓   7s ago  guarded    Rate-limit the signup endpoint  done         2s    $0.12
+ ✓   9s ago  qa-long    QA deploy-11: 0015              done         3s    $0.15
+▌✗  10s ago  broken     Move a card left with the h k…  failed       2s    $0.09
+ ✓  12s ago  qa-long    QA deploy-10: 0013, 0014        done         3s    $0.15
+ ✓  13s ago  guarded    Bump lodash in web to 4.17.21   done         2s    $0.12
+ ✗  15s ago  broken     Add a move counter to the car…  failed       2s    $0.09
+ ✓  16s ago  qa-long    QA deploy-9: 0012               done         2s    $0.15
+ ⠋  30s ago  qa-stream  QA deploy-7: 0010, 0011         running     30s
+ ?  32s ago  ask-open   QA deploy-8: 0011               question     2s    $0.10
+ ✓  34s ago  ask        reply · QA deploy-6: 0009       done         1s    $0.12
+   ↓ 4 more
+ Move a card left with the h key
+ run rjqk5 · broken · started 22:58 · took 2s · $0.09
+   ✗ The build of card 0010 failed: TestServeMove expects 303 and gets 500,
+   because bin/board is not on the test's PATH.
+retry puts its unfinished items back to ready
+────────────────────────────────────────────────────────────────────────────────
+[⏎] open  [R] retry  [a] attach     tab jobs  / filter  s stats  ? keys  q quit

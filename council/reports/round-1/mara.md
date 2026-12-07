@@ -1,0 +1,9 @@
+SCORE: 4/10. The context hint line on each screen is a good idea. But every screen shows every key whatever the state, columns repeat each other or say nothing, and the inbox and reply flows hide the one thing the user must read: the question.
+
+1. high · 12/06/10/09. The question is cut off in the reply form, run items and inbox DETAIL. No screen shows it in full. Fix: full question wrapped in the reply form; inbox detail pane for the selected row with its one primary key.
+2. high · footer everywhere. 9-14 keys regardless of state: active job offers resume and clear hold, paused job offers pause, done run offers cancel, harness row offers reply which fails. Duplicates the hint line. Fix: footer built from the selection: primary action first, at most 3 other valid keys, then [?] more.
+3. high · 11/14. ⏎ on a stuck row says "has not run yet" though the hint promises it opens its last run. The inbox filter does not filter. Fix both.
+4. med · 01. STATE repeats the glyph, MODE is the same on every row, RUN and TODAY are empty, the legend line contradicts the data. Fix: drop legend and empty columns, MODE only when non-default, STATE only for the extra state.
+5. med · 07/01. Invalid error printed twice; ✗ vs △ for invalid; empty "no result from claude: "; "gate log · no checks yet" for jobs with no gate. Fix: one wrapped error, one glyph, hide empty gate log, real harness fallback.
+6. med · 06/10/09. Opening a needs-you run lands on a done item; header noise (run · exec, key, $0.0000); inbox REF and JOB repeat; raw "needs_you"; sort order changes after a reply. Fix: cursor on the first waiting item, short header, merge REF/JOB, label "question", fixed severity order.
+Low: "done + needs you" reads as a contradiction; Items KEY repeats job name, RUN cut; at 80x24 STATE cut to one char; "0 running · machine 0/4" repeats; "1 open items".

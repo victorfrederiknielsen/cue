@@ -1,0 +1,16 @@
+{bold:cue}{dim:  3 jobs}                        {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{bold:[job]} {dim:item} {dim:day} {dim:run}        {dim:last 30 days}
+ {bold:$26.79} in 148 runs{dim: · }start-up 52% of the cost
+ {dim:cost a day}  {dim:…}▄{dim:·}▂{dim:·}{dim:·}▂▂▂▅{dim:·}{dim:·}▂█▇ {dim:max $2.43 · 3 Nov}
+ {dim:  JOB           RUNS     COST  START-UP}
+{bg:selbg:▌}{c250,bg:selbg:⏸}{bg:selbg: board-build     57   $15.46       49%          }
+ {dim:⏸} board-review    51   $10.83       56%
+   {dim:↓ 2 more}
+ {bold:board-build}
+ {dim:58% of all cost · 10 failed cost $1.64}
+   ██████████{dim:░░░░░░░░░░}  start-up 49%
+   {dim:most refused}  Bash curl (15){dim: · }Bash rm (15)
+
+{dim:──────────────────────────────────────────────────}
+{bold:[⏎] items}  [tab] by item     {dim:esc jobs}  {dim:? keys}

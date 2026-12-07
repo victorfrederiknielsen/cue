@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ review-prs   [Runs]   Items    Gate log   
+
+ RUN    STATUS     STARTED  TOOK   SUMMARY
+▌reh97  question   17:55    3s     Reviewed the new pull requests                                             
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+one reply answers every question of the run and resumes it
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [⏎] open  [a] attach     tab next tab  / filter  esc back  ? keys

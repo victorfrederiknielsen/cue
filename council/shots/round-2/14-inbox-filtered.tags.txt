@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}{dim:  1 of 5}
+
+ {dim:  KIND         JOB             WHAT}
+{bg:selbg:▌}{red,bg:selbg:!} {red,bg:selbg:stuck}{bg:selbg:        review-prs      the PR is a draft}{c250,bg:selbg:  pr:acme/api#88:opened-fail}                                 
+
+ {dim:item:ih7sm}
+ pr:acme/api#88:opened-fail · 1 tries, 0 requeues · the PR is a draft
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{amber:filter: acme/api}{dim: (esc clears)}  the item used up its tries; cue does not retry it by itself
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [d] dismiss  [⏎] open run     {dim:/ filter}  {dim:esc back}  {dim:? keys}

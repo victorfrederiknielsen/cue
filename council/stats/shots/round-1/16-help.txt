@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                    ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  Keys (each key means one thing on every screen)
+
+  j k ↑ ↓   move                      /        filter the list
+  ⏎         open                      esc      back
+  tab       next tab, next stats row  i        inbox
+  n         run the job now           c        check the gate (dry run)
+  r         reply (one form)          a        attach to an ended run
+  R         retry                     x        cancel the run
+  d         dismiss                   L        log of the selected object
+  p         pause the job             u        resume the job (your pause)
+  P         pause all                 U        resume all
+  h         clear a hold              g        test the guard
+  e         edit the job file         N        new job
+  D         delete the job (asks for its name)
+  T         take over a running run: stop it and open its session
+  s         stats: cost, tokens, refusals by job, item, day, run
+  f         the period of the stats: 30, 7, 90 days, or all
+  ⏎         send a one-field form     ctrl+s   send a form with fields
+  tab       next field in a form      q        quit
+
+  Jobs     ● active   ⠋ running   ⏸ paused   ▲ stopped by cue   ✗ invalid
+  Items    ? question   ~ unsure   ! stuck   ○ ready   ✓ done   ⠋ in flight
+  Inbox    ? question   ↻ asked again   ~ unsure   ! stuck   ▲ hold   ✗ invalid
+  Colours  amber waits for you · red is broken · violet is unsure
+           blue is working · green is active · dim is paused or settled
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+any key closes the help

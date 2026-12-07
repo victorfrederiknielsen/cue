@@ -1,0 +1,24 @@
+[1mcue[0m[38;5;244m  8 jobs[0m                                                      [1;38;5;179m◆ 1 in inbox[0m[38;5;244m  i[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────[0m
+  Jobs    Runs   [1m[Board[0m[1m][0m[38;5;244m · [0m[38;5;179m1 wait[0m
+
+ dev-cue: its items have no key, so cue cannot group them into tasks.
+ The gate of each stage sets the key of its items. 14 items in 6 jobs.
+
+ [1mWaits for you[0m
+ [38;5;244m  KIND      TASK    STAGE         WHAT                          ACTION      AGE[0m
+[48;5;236m▌[38;5;179m?[0m[48;5;236m question  —       council-ux    Which tab owns the board?     r reply     12m[0m
+
+
+
+
+
+
+
+
+ [1mWhich tab owns the board?[0m
+ [38;5;244mcouncil-ux · run:rk2m1[0m
+   [38;5;179m?[0m reply sends your answer to the run, as in the inbox
+[38;5;244m[0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────[0m
+[1m[r] reply[0m  [d] dismiss  [⏎] open run     [38;5;244mtab jobs[0m  [38;5;244mi inbox[0m  [38;5;244m? keys[0m

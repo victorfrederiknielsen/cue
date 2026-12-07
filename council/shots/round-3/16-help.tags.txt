@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+
+  Keys (each key means one thing on every screen)
+
+  j k ↑ ↓   move                      /        filter the list
+  ⏎         open                      esc      back
+  tab       next tab                  i        inbox
+  n         run the job now           c        check the gate (dry run)
+  r         reply (one form)          a        attach to an ended run
+  R         retry                     x        cancel the run
+  d         dismiss                   L        log of the selected object
+  p         pause the job             u        resume the job (your pause)
+  P         pause all                 U        resume all
+  h         clear a hold              g        test the guard
+  e         edit the job file         N        new job
+  D         delete the job (asks for its name)
+  ctrl+s    send a form               q        quit
+
+  Jobs     {green:●} active   {blue:●} running   {dim:⏸} paused   {red:▲} stopped by cue   {red:✗} invalid
+  Inbox    {amber:?} question   {violet:~} unsure   {red:!} stuck   {red:▲} hold   {red:✗} invalid
+  Colours  {amber:amber waits for you} · {red:red is broken} · {violet:violet is unsure}
+           {blue:blue is working} · {green:green is done} · {dim:dim is paused or ended}
+
+
+
+
+
+
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:any key closes the help}

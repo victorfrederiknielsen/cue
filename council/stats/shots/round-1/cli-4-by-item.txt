@@ -1,0 +1,39 @@
+$ cue stats job:board-build --by item
+KEY          TITLE                      RUNS  RETRIES   COST  TO DONE  REFUSED
+sample:0125  Collapse empty columns        2        1  $0.62    6m19s        6
+sample:0147  Filter cards by label         2        1  $0.60   10m24s        5
+sample:0129  Pin a card to the top         2        1  $0.56   12m17s        2
+sample:0131  Split the board by owner      2        1  $0.56   13m21s        7
+sample:0133  Daily summary of moved c…     2        1  $0.55   14m43s        8
+sample:0117  Show who moved a card         2        1  $0.53   13m09s        3
+sample:0135  Fuzzy jump to a card          2        1  $0.53   16m46s        5
+sample:0142  Show the column counts i…     1        0  $0.53    3m10s        0
+card:0001    Board TUI lists the colu…     4        1  $0.52    4m08s        1
+sample:0128  Show the build log of a …     2        1  $0.48    7m06s        3
+sample:0140  Archive cards older than…     1        0  $0.46    2m38s        1
+sample:0132  Show the review verdict …     2        1  $0.46    5m49s       10
+sample:0130  Rename a column               1        0  $0.45    2m33s        2
+sample:0137  Attach screenshots to a …     2        0  $0.44    4m45s        1
+sample:0134  Command palette               2        0  $0.42    8m40s        0
+sample:0139  Show blocked cards            2        0  $0.42    7m49s        0
+sample:0143  Colour the card by its c…     1        0  $0.41    2m21s        1
+sample:0114  Export the board as Mark…     2        1  $0.41    9m53s        5
+sample:0126  Theme for light terminals     1        0  $0.40    2m23s        1
+sample:0124  Highlight cards that wai…     1        0  $0.40    2m39s        2
+sample:0138  Limit the work in progre…     1        0  $0.40    2m33s        2
+sample:0141  Search cards by title         1        0  $0.39    2m15s        1
+sample:0146  Sort cards by age             1        0  $0.39    2m07s        0
+sample:0144  Undo the last move            2        0  $0.39    7m10s        0
+card:0003    Show cue's state on each…     2        0  $0.39    3m13s        1
+sample:0118  Confirm before deleting …     1        0  $0.37    2m27s        1
+sample:0120  Mouse support for moving…     1        0  $0.37    2m13s        2
+card:0002    Move cards between colum…     2        0  $0.37    1m07s        1
+sample:0123  Due dates on cards            1        0  $0.35    2m25s        0
+sample:0127  Count the open questions…     2        0  $0.33    4m32s        2
+sample:0145  Keyboard help overlay         1        0  $0.33    1m55s        0
+sample:0121  Show a spinner while a r…     1        0  $0.30    2m07s        2
+sample:0136  Card templates                1        0  $0.29    2m00s        1
+sample:0119  Group cards by epic           1        0  $0.28    2m03s        1
+sample:0116  Wrap long card titles         1        0  $0.26    1m30s        0
+sample:0122  Link a card to its pull …     1        0  $0.26    1m48s        1
+sample:0115  Persist the selection ac…     1        0  $0.25    1m31s        0

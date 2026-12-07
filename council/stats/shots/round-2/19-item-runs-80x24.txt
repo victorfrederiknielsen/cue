@@ -1,0 +1,24 @@
+cue  3 jobs                                                      ◆ 2 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ Stats  board-build › sample:0125 › runs                           last 30 days
+ $0.62 in 2 runs · start-up 60% of the cost · 1 failed · 6 refused
+ cost a day  all on 15 Oct
+
+   RUN    STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED
+▌✓ sp8bz  20d ago  run      2m25s   $0.43     47.1k    5.7k        1            
+ ✗ smwa2  20d ago  run      1m11s   $0.19     46.1k     415        5
+
+
+
+
+
+
+
+
+ Collapse empty columns
+ run sp8bz · board-build · 15 Oct 05:35 · sonnet-5-5
+   start-up 47.1k ($0.19) · cache read 492.4k · output 5.7k · 22 turns
+   denied  Bash rm -rf .wt/old
+
+────────────────────────────────────────────────────────────────────────────────
+[⏎] open run     f period  / filter  esc by item  ? keys

@@ -1,0 +1,20 @@
+cue  3 jobs                                      ◆ 2 in inbox  i
+────────────────────────────────────────────────────────────────
+ Stats  by job [item] day run                      last 30 days
+ $26.79 in 148 runs · start-up 52% of the cost · 10 failed
+ cost a day  …▁▁··▄▃▁▄▅····█▂·▁··▁▁▁▃··▁▅▄ max $3.84 · 21 Oct
+
+   KEY          TITLE         RUNS  RETRIES     COST  TO DONE
+▌? sample:0147  Filter cards…    4        1    $0.99     open   
+ ✓ sample:0129  Pin a card t…    5        1    $0.94    1h20m
+ ✓ card:0001    Board TUI li…    8        2    $0.89   10m33s
+ ✓ sample:0125  Collapse emp…    4        1    $0.88   22m12s
+   ↓ 33 more
+ Filter cards by label
+ sample:0147 · question, 1 retry · first checked 3 Nov
+   board-groom     $0.01  ✓
+   board-build     $0.60  ✗ ✓
+   board-review    $0.38  ✓
+
+────────────────────────────────────────────────────────────────
+[⏎] runs  [tab] by day     f period  / filter  esc jobs  ? keys

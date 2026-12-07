@@ -1,0 +1,24 @@
+cue  3 jobs                                                          inbox empty
+────────────────────────────────────────────────────────────────────────────────
+ Stats  by [job] card day run    30 days $41.27
+
+   JOB            RUNS     COST  PER RUN  START  COST A DAY
+▌  board-build      71   $22.10    $0.31  40.2k   ▄▇▆▃▁ ▄█ ▇▄▃▁▃▆▇▄▃▁▄▅█▇▅▃▆▅
+   board-review     68   $15.60    $0.23  38.9k   ▆▂▁▄▂ ▆▅ ▃▇▄▁▅ ▂▆▄▁▇█▄▂▇▅▁█
+   board-groom      73    $3.57    $0.05  35.1k   ▁▇▅▅▃ █▃██▂▆▂▇▄▇▁▆▁▂▄▁▇▂▇▆▃
+
+
+
+
+
+
+ board-build · 71 runs · $22.10
+   start-up is 38% of its cost · 5 failed · 21 refusals
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+[⏎] cards  [tab] by card  [/] filter     esc jobs  ? keys

@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {dim: Runs }  {bold:[Items]}  {dim: Gate log }  
+
+ {dim:ITEM   STATUS    SOURCE                       RUN    TRIES}
+{bg:selbg:▌i9etw  }{amber,bg:selbg:question}{bg:selbg:  pr:acme/web#1202:opened-ask  reh97  0 tries                                                 }
+ iwusz  {red:stuck}     pr:acme/api#88:opened-fail   reh97  1 try
+ iueyc  {green:done}      pr:acme/api#90:opened        reh97  0 tries
+ igj68  {green:done}      pr:acme/web#1201:opened      reh97  0 tries
+
+ {dim:item i9etw · }pr:acme/web#1202:opened-ask{dim: · Refactor auth middleware}
+ {amber:? }Approve with the open nit on line 42?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{dim:one reply answers every question of the run and resumes it}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [d] dismiss     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

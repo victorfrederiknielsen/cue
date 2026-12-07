@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rt2ki · triage-issues   · done · ! 1 stuck
+ started 12s ago · took 2s
+
+   ITEM   STATUS    TITLE                    SOURCE
+▌! inend  stuck     Login button misaligned  issue:acme/web#77-quiet                                          
+ · i7dw2  done      Typo on pricing page     issue:acme/web#78
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Login button misaligned
+ item inend · issue:acme/web#77-quiet · run rt2ki · 1 try
+   ! the run ended without reporting this item
+cue does not retry it by itself
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[R] retry  [d] dismiss  [L] log     esc back  ? keys

@@ -1,0 +1,32 @@
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+            ╭────────────────────────────────────────────────────────────────────────────────────╮            
+            │ Reply to run reh97                                                                 │            
+            │ One reply answers every question and resumes the run.                              │            
+            │                                                                                    │            
+            │ pr:acme/web#1202:opened-ask                                                        │            
+            │ Approve with the open nit on line 42?                                              │            
+            │ ›                                                                                  │            
+            │                                                                                    │            
+            │ message (optional, for the whole run)                                              │            
+            │ ›                                                                                  │            
+            │                                                                                    │            
+            │ [ctrl+s] send  ↑↓ move  esc cancel                                                 │            
+            ╰────────────────────────────────────────────────────────────────────────────────────╯            
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              

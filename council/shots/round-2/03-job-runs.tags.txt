@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  
+
+ {dim:RUN    STATUS     STARTED  TOOK   SUMMARY}
+{bg:selbg:▌rtxvh  }{amber,bg:selbg:needs you}{bg:selbg:  17:50    4s     Reviewed the new pull requests                                             }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+the run asked a question and waits for your reply
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open  [a] attach     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

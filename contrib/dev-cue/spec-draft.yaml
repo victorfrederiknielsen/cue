@@ -1,0 +1,63 @@
+# Writes a spec for each Backlog.md task with the status Idea on main, and opens a PR
+# that adds docs/specs/<task>.md and moves the task to Ready. Merging the PR approves it.
+# With plan: true, a task waits for its approved plan (the triage job) and the documents
+# of all its stages (the council jobs), and the spec starts from them.
+# Install: contrib/dev-cue/install.sh, then cue validate, cue check, cue resume.
+#
+# Needs: node 22.18 or later in config.yaml's path, and the CUE_DEV_TOKEN source in
+# ~/.config/cue/config.yaml:
+#   secrets: { CUE_DEV_TOKEN: { command: [<home>/.local/share/cue-dev/app-token.sh, <app id>, <owner/repo>], cache: 50m } }
+# See contrib/dev-cue/README.md, "Install".
+version: 1
+description: "Writes a spec for each Backlog.md task with the status Idea, and opens a PR that moves the task to Ready."
+skill: spec-draft
+model: sonnet
+vars:
+  plan: true
+  # Revisions: a writer requests changes on a spec PR, and the job runs again with the
+  # comments (docs/specs/cue-4.2.md). A revision changes only the spec, never the task or
+  # the slices. The lifecycle sets app_id, which turns them on.
+  # The most revisions on one PR, 0 to 10; 3 without this line. 0 turns revisions off.
+  # 10, the most: each revision answers a person's review.
+  max_revisions: 10
+
+# See contrib/dev-cue/README.md, "Triggers".
+trigger:
+  every: 30m
+  webhook:
+    secret: github-hook
+    signature: github
+    events: [push, pull_request_review]
+gate:
+  # check fetches main and reads backlog/tasks; ended commits, pushes, and opens the PR.
+  file: spec.gate.ts
+  timeout: 1m
+  hook_timeout: 5m
+
+harness: claude-code
+permission: auto
+
+policy:
+  read:
+    # The clone holds the objects that each item's checkout shares.
+    - "~/.local/share/cue-dev/**"
+  commands:
+    - "cd"
+    - "ls"
+    - "cat"
+    - "head"
+    - "tail"
+    - "wc"
+    - "grep"
+    - "git log"
+    - "git show"
+    - "git diff"
+    - "git grep"
+    - "git ls-files"
+    - "git rev-parse"
+  skills: [spec-draft]
+
+limit:
+  timeout: 30m
+  max_cost: 30.00
+  daily_cost: 100.00

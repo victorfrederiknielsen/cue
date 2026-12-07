@@ -1,0 +1,19 @@
+diff --git a/internal/store/items.go b/internal/store/items.go
+--- a/internal/store/items.go
++++ b/internal/store/items.go
+@@ -10,6 +10,11 @@ type Item struct {
+ 	Prepared *Prepared
+ }
+
++// PreparedHead returns the head that prepare stored for the item, or "" before prepare.
++func (i *Item) PreparedHead() string {
++	if i.Prepared == nil {
++		return ""
++	}
++	n := i.Prepared.Head
++	return n
++}
++
+ func (i *Item) Key() string {
+ 	return i.ID
+ }

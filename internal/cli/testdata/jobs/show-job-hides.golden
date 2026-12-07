@@ -1,0 +1,4 @@
+lifecycle dev-cue · stage 3 of 6 · merge → spec-draft
+vars
+  branch  dev  from job (hides lifecycle:dev-cue: main)
+policy   own; a lifecycle never shares policy

@@ -1,0 +1,32 @@
+cue · 6 jobs · 0 running · machine 0/4  harness:claude-code unhealthy                 ● 5 need you [i]  [?] keys
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+auto·3↗ = permission mode, 3 egress rules · ● active  ⏸ paused  ▲ hold  △ condition
+  JOB                    TRIGGER            GATE     MODE     STATE                    RUN          TODAY
+▲ ask-claude             manual             none     auto·0↗  ▲harness                 —     …
+✗ broken                                             —        invalid                  —     …
+⏸ nightly-digest         cron 0 7 * * 1-5   none     auto·0↗  paused                   —     …                
+● review-prs             every 10m          command  auto·0↗  active                   —     …
+⏸ sync-docs              every 1h           command  auto·0↗  paused                   —     …
+● triage-issues          every 15m          command  auto·0↗  active                   —     …
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+gate log · job:nightly-digest
+ no checks yet
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+› job:nightly-digest is paused: u resumes it · n runs it once anyway · ⏎ opens its runs and items
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] open  [n] run  [c] check  [p] pause  [u] resume  [P/U] all  [h] clear hold  [g] guard test  [e] edit
+[N] new  [D] delete  [i] inbox  [?] keys  [q] quit

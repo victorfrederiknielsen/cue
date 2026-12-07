@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:2/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+  Jobs   {bold:[Runs}{dim: · }{blue:2 running}{bold:]}
+
+ {dim:      WHEN  JOB        WHAT                                                          STATUS     TOOK     COST}
+ {blue:⠇} {dim:  1s ago}  qa-long    {dim:attach · }QA deploy-11: 0015                                   running   {dim:   1s}
+ {dim:✓} {dim:  8s ago}  guarded    Rate-limit the signup endpoint                                {dim:done}      {dim:   2s}  {dim:  $0.12}
+ {dim:✓} {dim:  9s ago}  qa-long    QA deploy-11: 0015                                            {dim:done}      {dim:   2s}  {dim:  $0.15}
+{bg:selbg:▌}{red,bg:selbg:✗} {c250,bg:selbg: 11s ago}{bg:selbg:  broken     Move a card left with the h key                               }{red,bg:selbg:failed}    {c250,bg:selbg:   2s}  {c250,bg:selbg:  $0.09}
+ {dim:✓} {dim: 12s ago}  qa-long    QA deploy-10: 0013, 0014                                      {dim:done}      {dim:   2s}  {dim:  $0.15}
+ {dim:✓} {dim: 14s ago}  guarded    Bump lodash in web to 4.17.21                                 {dim:done}      {dim:   2s}  {dim:  $0.12}
+ {red:✗} {dim: 15s ago}  broken     Add a move counter to the card page                           {red:failed}    {dim:   1s}  {dim:  $0.09}
+ {dim:✓} {dim: 17s ago}  qa-long    QA deploy-9: 0012                                             {dim:done}      {dim:   3s}  {dim:  $0.15}
+ {blue:⠇} {dim: 31s ago}  qa-stream  QA deploy-7: 0010, 0011                                       running   {dim:  31s}
+ {amber:?} {dim: 32s ago}  ask-open   QA deploy-8: 0011                                             {amber:question}  {dim:   2s}  {dim:  $0.10}
+ {dim:✓} {dim: 35s ago}  ask        {dim:reply · }QA deploy-6: 0009                                     {dim:done}      {dim:   2s}  {dim:  $0.12}
+ {red:✗} {dim: 37s ago}  broken     Show the move count on the card page                          {red:failed}    {dim:   2s}  {dim:  $0.09}
+ {dim:✓} {dim: 37s ago}  ask        QA deploy-6: 0009                                             {dim:done}      {dim:   2s}  {dim:  $0.10}
+ {dim:✓} {dim: 37s ago}  qa-long    QA deploy-5: 0008                                             {dim:done}      {dim:   3s}  {dim:  $0.15}
+ {dim:✓} {dim: 37s ago}  guarded    Fix the login redirect loop                                   {dim:done}      {dim:   2s}  {dim:  $0.12}
+
+
+
+
+
+ {bold:Move a card left with the h key}
+ {dim:run rhz95 · broken · started 22:56 · took 2s · $0.09}
+   {red:✗ }The build of card 0010 failed: TestServeMove expects 303 and gets 500, because bin/board is not on the
+   test's PATH.
+{dim:retry puts its unfinished items back to ready}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open}  [R] retry  [a] attach     {dim:tab jobs}  {dim:/ filter}  {dim:s stats}  {dim:? keys}  {dim:q quit}

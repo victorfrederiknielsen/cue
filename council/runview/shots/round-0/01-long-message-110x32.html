@@ -1,0 +1,32 @@
+<span style="font-weight:700">cue</span><span style="color:#808080">  6 jobs</span><span style="color:#808080"> · </span><span style="color:#87afd7">1/4 running</span>                                                                      <span style="color:#d7af5f;font-weight:700">◆ 2 in inbox</span><span style="color:#808080">  i</span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
+ <span style="font-weight:700">run r3b5h</span><span style="color:#808080"> · </span>qa-long   <span style="color:#808080">✓</span> done
+ <span style="color:#808080">/qa-long · started 35s ago · took 3s · $0.15</span>
+
+ <span style="color:#808080">  ITEM   STATUS    TITLE              SOURCE</span>
+<span style="background:#303030">▌</span><span style="color:#bcbcbc;background:#303030">✓ i4cpj  done      QA deploy-5: 0008  deploy:55b2849a8870</span><span style="background:#303030">                                                    </span>
+
+ 22:09:04 <span style="color:#87d787">allow</span>        Read      /tmp/cue-runview/s/runs/r3b5h/input.json
+ 22:09:05 <span style="color:#87d787">allow</span>        Bash      cue report started item:i4cpj
+ 22:09:05 <span style="color:#87d787">allow</span>        Read      /private/tmp/cue-runview/w/board/done/0008-serve-the-board-as-a-web-page.md
+ 22:09:05 <span style="color:#87d787">allow</span>        Read      /private/tmp/cue-runview/w/cmd/cueboard/serve.go
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…http://127.0.0.1:7471/
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…{}
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…{&#34;element&#34;:&#34;link 0008&#34;,&#34;target&#34;:&#34;e32&#34;}
+ 22:09:05 <span style="color:#d78787">deny</span>         mcp__play…{&#34;function&#34;:&#34;() =\u003e document.title&#34;}<span style="color:#808080"> · MCP tool mcp__playwright__browser…</span>
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…http://127.0.0.1:7471/card/9999
+ 22:09:05 <span style="color:#d78787">deny</span>         Bash      curl -s -o /dev/null -w %{http_code} http://127.0.0.1:7471/card/9999<span style="color:#808080"> · &#34;curl…</span>
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…{&#34;height&#34;:800,&#34;width&#34;:375}
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…{&#34;fullPage&#34;:true}
+ 22:09:05 <span style="color:#87d787">allow</span>        mcp__play…{}
+ 22:09:05 <span style="color:#87d787">allow</span>        Bash      cue report summary &#34;6 checks, 0 cards filed&#34;
+ 22:09:06 <span style="color:#87d787">allow</span>        Bash      cue report done item:i4cpj
+
+
+
+
+ <span style="font-weight:700">QA deploy-5: 0008</span>
+ <span style="color:#808080">33s ago · deploy:55b2849a8870 · item i4cpj · run r3b5h</span>
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight:700">[a] attach</span>  [L] log     <span style="color:#808080">esc inbox</span>  <span style="color:#808080">? keys</span>

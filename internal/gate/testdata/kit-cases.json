@@ -1,0 +1,435 @@
+{
+ "schemas": {
+  "scalars": {
+   "type": "object",
+   "properties": {
+    "s": {
+     "type": "string"
+    },
+    "i": {
+     "type": "integer"
+    },
+    "n": {
+     "type": "number"
+    },
+    "b": {
+     "type": "boolean"
+    },
+    "o": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "s",
+    "i",
+    "n",
+    "b"
+   ]
+  },
+  "nullable": {
+   "type": "object",
+   "properties": {
+    "e": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "a",
+      "b",
+      null
+     ]
+    },
+    "s": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "e",
+    "s"
+   ]
+  },
+  "arrays": {
+   "type": "object",
+   "properties": {
+    "xs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer"
+       }
+      },
+      "additionalProperties": false,
+      "required": [
+       "id"
+      ]
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "xs"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "url"
+    ]
+   }
+  },
+  "union": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "const": "review"
+      },
+      "url": {
+       "type": "string"
+      },
+      "slack_ts": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "url",
+      "slack_ts"
+     ],
+     "description": "a PR"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "const": "rereview"
+      },
+      "url": {
+       "type": "string"
+      },
+      "reason": {
+       "type": "string",
+       "enum": [
+        "re-requested",
+        "reply"
+       ]
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "url",
+      "reason"
+     ]
+    }
+   ]
+  },
+  "nullunion": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "k": {
+       "type": "string",
+       "const": "a"
+      },
+      "x": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "k",
+      "x"
+     ]
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "file": {
+   "type": "object",
+   "properties": {
+    "f": {
+     "type": "string",
+     "format": "file"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "f"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "schema": "scalars",
+   "value": {
+    "s": "x",
+    "i": 1,
+    "n": 1.5,
+    "b": true
+   },
+   "error": null
+  },
+  {
+   "schema": "scalars",
+   "value": {
+    "s": "x",
+    "i": 1.5,
+    "n": 1,
+    "b": true
+   },
+   "error": "v.i: expected an integer, got 1.5"
+  },
+  {
+   "schema": "scalars",
+   "value": {
+    "s": 1,
+    "i": 1,
+    "n": 1,
+    "b": true
+   },
+   "error": "v.s: expected a string, got 1"
+  },
+  {
+   "schema": "scalars",
+   "value": {
+    "s": "x",
+    "i": 1,
+    "n": 1,
+    "b": "yes"
+   },
+   "error": "v.b: expected true or false, got \"yes\""
+  },
+  {
+   "schema": "scalars",
+   "value": {
+    "s": "x",
+    "i": 1,
+    "n": 1
+   },
+   "error": "v.b: required, got nothing"
+  },
+  {
+   "schema": "scalars",
+   "value": {
+    "s": "x",
+    "i": 1,
+    "n": 1,
+    "b": false,
+    "extra": 1
+   },
+   "error": "v.extra: not declared"
+  },
+  {
+   "schema": "scalars",
+   "value": {
+    "s": "x",
+    "i": 1,
+    "n": 1,
+    "b": false,
+    "o": "y"
+   },
+   "error": null
+  },
+  {
+   "schema": "scalars",
+   "value": [
+    1
+   ],
+   "error": "v: expected an object, got [1]"
+  },
+  {
+   "schema": "nullable",
+   "value": {
+    "e": null,
+    "s": null
+   },
+   "error": null
+  },
+  {
+   "schema": "nullable",
+   "value": {
+    "e": "a",
+    "s": "x"
+   },
+   "error": null
+  },
+  {
+   "schema": "nullable",
+   "value": {
+    "e": "c",
+    "s": "x"
+   },
+   "error": "v.e: expected \"a\" | \"b\", got \"c\""
+  },
+  {
+   "schema": "arrays",
+   "value": {
+    "xs": [
+     {
+      "id": 1
+     },
+     {
+      "id": "2"
+     }
+    ]
+   },
+   "error": "v.xs[1].id: expected an integer, got \"2\""
+  },
+  {
+   "schema": "arrays",
+   "value": {
+    "xs": []
+   },
+   "error": null
+  },
+  {
+   "schema": "arrays",
+   "value": {
+    "xs": {}
+   },
+   "error": "v.xs: expected an array, got {}"
+  },
+  {
+   "schema": "record",
+   "value": {
+    "a": {
+     "url": "u"
+    },
+    "b c": {
+     "url": "v"
+    }
+   },
+   "error": null
+  },
+  {
+   "schema": "record",
+   "value": {
+    "a": {
+     "url": 1
+    }
+   },
+   "error": "v[\"a\"].url: expected a string, got 1"
+  },
+  {
+   "schema": "union",
+   "value": {
+    "kind": "review",
+    "url": "u",
+    "slack_ts": "1"
+   },
+   "error": null
+  },
+  {
+   "schema": "union",
+   "value": {
+    "kind": "revew",
+    "url": "u"
+   },
+   "error": "v.kind: expected \"review\" | \"rereview\", got \"revew\""
+  },
+  {
+   "schema": "union",
+   "value": {
+    "kind": "rereview",
+    "url": "u",
+    "reason": "other"
+   },
+   "error": "v.reason: expected \"re-requested\" | \"reply\", got \"other\""
+  },
+  {
+   "schema": "union",
+   "value": {
+    "kind": "review",
+    "url": "u",
+    "slack_ts": "1",
+    "reason": "reply"
+   },
+   "error": "v.reason: not declared"
+  },
+  {
+   "schema": "union",
+   "value": {
+    "url": "u"
+   },
+   "error": "v.kind: expected \"review\" | \"rereview\", got nothing"
+  },
+  {
+   "schema": "union",
+   "value": "x",
+   "error": "v: expected an object, got \"x\""
+  },
+  {
+   "schema": "nullunion",
+   "value": null,
+   "error": null
+  },
+  {
+   "schema": "nullunion",
+   "value": {
+    "k": "a",
+    "x": 1
+   },
+   "error": null
+  },
+  {
+   "schema": "nullunion",
+   "value": {
+    "k": "a",
+    "x": "1"
+   },
+   "error": "v.x: expected an integer, got \"1\""
+  },
+  {
+   "schema": "file",
+   "value": {
+    "f": "diff.patch"
+   },
+   "error": null
+  },
+  {
+   "schema": "file",
+   "value": {
+    "f": "../x"
+   },
+   "error": "v.f: expected a path inside the item folder, got \"../x\""
+  },
+  {
+   "schema": "file",
+   "value": {
+    "f": "/etc/hosts"
+   },
+   "error": "v.f: expected a path inside the item folder, got \"/etc/hosts\""
+  },
+  {
+   "schema": "file",
+   "value": {
+    "f": 3
+   },
+   "error": "v.f: expected a file path, got 3"
+  }
+ ]
+}

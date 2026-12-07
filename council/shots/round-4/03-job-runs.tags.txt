@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red,bold:▲ claude-code unhealthy}                                                           {amber:◆ 4 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:review-prs}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  
+
+ {dim:  RUN    STATUS    STARTED   TOOK  SUMMARY}
+{bg:selbg:▌}{amber,bg:selbg:?}{bg:selbg: r29uw  question  12s ago     3s  Reviewed the new pull requests                                            }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:Reviewed the new pull requests}
+ {dim:run r29uw · started 18:02 · took 3s}
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open  [a] attach     {dim:tab next tab}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

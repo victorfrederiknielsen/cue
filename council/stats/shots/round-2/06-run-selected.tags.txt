@@ -1,0 +1,32 @@
+{bold:cue}{dim:  3 jobs}                                                                                    {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  board-build{dim: ›} sample:0147{dim: ›} runs                                                         {dim:last 30 days}
+ {bold:$0.60} in 2 runs{dim: · }start-up 58% of the cost{dim: · }1 failed{dim: · }5 refused
+ {dim:cost a day}  all on 3 Nov
+
+ {dim:  RUN    STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED}
+ {dim:✓} sqbr7  1d ago   run      2m32s   $0.45     49.9k    4.6k        1
+{bg:selbg:▌}{red,bg:selbg:✗}{bg:selbg: spvic  1d ago   run      1m09s   $0.15     36.9k     547        4                                          }
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:Filter cards by label}
+ {dim:run spvic · board-build · 3 Nov 07:38 · sonnet-5-5}
+   {red:✗} failed{dim: · }the item failed
+   start-up 36.9k ($0.15){dim: · }cache read 0{dim: · }output 547{dim: · }2 turns{dim: · }1 tool call
+   {red:denied}  Bash rm -rf .wt/old
+   {red:denied}  Bash curl -s https://proxy.golang.org/github.com/charmbracelet/bubbletea/@v/list  ×2
+   {red:denied}  Bash git commit -S -m 'card done'
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open run}     {dim:f period}  {dim:/ filter}  {dim:esc by item}  {dim:? keys}

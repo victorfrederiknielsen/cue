@@ -1,0 +1,58 @@
+# Publishes a release when a tag v* is pushed. The tag must point at a commit on main.
+# The release notes come from docs/releases/<tag>.md when that file exists; otherwise
+# GitHub writes them from the merged pull requests.
+#
+# The release runs on ubuntu-latest, never on a macOS runner (see ci.yml). The darwin
+# binaries are cross-built with CGO_ENABLED=0, so they need no Mac. Run test/ci.sh on a Mac
+# before you tag.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check that the tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main"
+            exit 1
+          fi
+
+      - run: test/ci.sh
+
+      - name: Build
+        run: |
+          test/release-build.sh "$GITHUB_REF_NAME" dist
+          for t in darwin-arm64 darwin-amd64 linux-arm64 linux-amd64; do
+            [ -f "dist/cue-$GITHUB_REF_NAME-$t.tar.gz" ] || { echo "the archive for $t is missing"; exit 1; }
+          done
+          [ "$(ls dist/*.tar.gz | wc -l | tr -d ' ')" -eq 4 ] || { echo "the release has more or fewer than four archives"; exit 1; }
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=(--generate-notes)
+          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then
+            notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --verify-tag "${notes[@]}"

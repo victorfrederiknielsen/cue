@@ -1,0 +1,32 @@
+<span style="font-weight:700">cue</span><span style="color:#808080">  6 jobs</span><span style="color:#808080"> · </span><span style="color:#87afd7">2/4 running</span><span style="color:#808080"> · 1 queued</span>                                                           <span style="color:#d7af5f;font-weight:700">◆ 5 in inbox</span><span style="color:#808080">  i</span>
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
+ <span style="font-weight:700">run rzrvt</span><span style="color:#808080"> · </span>ask-open                                              <span style="color:#d7af5f">?</span> <span style="color:#d7af5f">waits for you</span><span style="color:#808080"> · took 2s · $0.10 · 36s ago</span>
+ <span style="color:#d7af5f">?</span> QA deploy-8: 0011                                                                       <span style="color:#808080">deploy:d41f0a9b7c22</span>
+
+ <span style="font-weight:700">[</span><span style="font-weight:700">Message</span><span style="font-weight:700">]</span>   <span style="color:#808080"> </span><span style="color:#808080">Tools 7</span>
+ <span style="color:#808080">────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
+  <span style="color:#d7af5f">? </span><span style="color:#d7af5f">Every move button on the QA copy answers 500 with the body &#39;move 9005 review:&#39;. The copy has no
+    bin/board, which the app runs to move a card. Should the gate copy bin/board into the QA folder,
+    then I retest?</span>
+
+  <span style="color:#808080">──────────────────────────────────────────</span> <span style="color:#808080">3 tool calls</span> <span style="color:#808080">──────────────────────────────────────────</span>
+
+  I&#39;m QA-ing deploy-6. Every move button answers 500, so I&#39;ll check whether the copy is complete.
+
+  <span style="color:#808080">──────────────────────────────────────────</span> <span style="color:#808080">4 tool calls</span> <span style="color:#808080">──────────────────────────────────────────</span>
+
+  I could not test card moves, so I filed no cards and asked you a question instead. Every move
+  button on the QA copy returns 500 with the body <span style="color:#5fafaf">move 9005 review:</span>, and the card stays in <span style="color:#5fafaf">ready</span>.
+
+  The cause looks like the QA copy, not the deploy: <span style="color:#5fafaf">.qa/b38facf95040</span> has no <span style="color:#5fafaf">bin/board</span>.
+
+
+
+
+
+
+
+
+
+<span style="color:#808080">──────────────────────────────────────────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight:700">[r] reply</span>  [d] dismiss  [L] log     <span style="color:#808080">tab tools</span>  <span style="color:#808080">j/k scroll</span>  <span style="color:#808080">esc back</span>  <span style="color:#808080">? keys</span>

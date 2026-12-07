@@ -1,0 +1,32 @@
+{bold:cue}{dim: · 6 jobs · 0 running · machine 0/4}  {red:harness:claude-code unhealthy}                 {amber,bold:● 5 need you [i]}{dim:  [?] keys}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:Inbox}
+{dim:  KIND       REF                        JOB                  DETAIL}
+  {red,bg:selbg,bold:stuck     } item:iksag                 triage-issues        issue:acme/web#77-quiet · 1 trie…                
+  {red:stuck     } item:ir3pi                 review-prs           pr:acme/api#88:opened-fail · 1 t…
+  {amber:needs_you } run:refj2                  review-prs           1 waiting · pr:acme/web#1202:ope…
+  {red:invalid   } job:broken                 broken               broken.yaml: policy.commands "cu…
+  {red:harness   } harness:claude-code                             no result from claude: 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{amber:» item:iksag has not run yet}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{dim:[⏎] open  [r] reply  [a] attach  [R] retry  [d] dismiss  [h] clear hold  [e] edit  [/] filter  [esc] back}

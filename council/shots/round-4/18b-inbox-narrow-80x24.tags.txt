@@ -1,0 +1,24 @@
+{bold:cue}{dim:  6 jobs}  {red,bold:▲ claude-code unhealthy}                             {amber:◆ 4 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND          JOB            WHAT                                       AGE}
+{bg:selbg:▌}{amber,bg:selbg:?}{bg:selbg: question      review-prs     Approve with the open nit on line 42?    }{c250,bg:selbg:  15s}  
+ {red:!} stuck         triage-issues  the run ended without reporting this item{dim:  14s}
+ {red:!} stuck         review-prs     the PR is a draft                        {dim:  15s}
+ {red:✗} invalid       broken         policy.commands "curl" sends data off th…     
+
+
+
+
+
+
+
+
+
+ {bold:Refactor auth middleware}
+ {dim:pr:acme/web#1202:opened-ask · run r29uw asked 15s ago}
+   {amber:? }Approve with the open nit on line 42?
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open run  [d] dismiss     {dim:/ filter}  {dim:esc back}  {dim:? keys}

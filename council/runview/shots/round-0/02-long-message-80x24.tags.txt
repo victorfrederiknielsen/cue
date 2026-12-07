@@ -1,0 +1,24 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                        {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:run r3b5h}{dim: · }qa-long   {dim:✓} done
+ {dim:/qa-long · started 35s ago · took 3s · $0.15}
+
+ {dim:  ITEM   STATUS    TITLE              SOURCE}
+{bg:selbg:▌}{c250,bg:selbg:✓ i4cpj  done      QA deploy-5: 0008  deploy:55b2849a8870}                      
+
+ 22:09:05 {green:allow}        mcp__play…http://127.0.0.1:7471/card/9999
+ 22:09:05 {red:deny}         Bash      curl -s -o /dev/null -w %{http_code} http://12…
+ 22:09:05 {green:allow}        mcp__play…{"height":800,"width":375}
+ 22:09:05 {green:allow}        mcp__play…{"fullPage":true}
+ 22:09:05 {green:allow}        mcp__play…{}
+ 22:09:05 {green:allow}        Bash      cue report summary "6 checks, 0 cards filed"
+ 22:09:06 {green:allow}        Bash      cue report done item:i4cpj
+
+
+
+
+ {bold:QA deploy-5: 0008}
+ {dim:33s ago · deploy:55b2849a8870 · item i4cpj · run r3b5h}
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[a] attach}  [L] log     {dim:esc inbox}  {dim:? keys}

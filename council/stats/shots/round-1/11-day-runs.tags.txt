@@ -1,0 +1,32 @@
+{bold:cue}{dim:  3 jobs}                                                                                    {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{dim:job} {dim:item} {dim:day} {bold:[run]}  4 Nov                                                             {dim:last 30 days}
+ {bold:$2.37} in 22 runs{dim: · }0 failed{dim: · }19 refused{dim: · }start-up 48% of the cost
+ {dim:cost a day}  {dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}{dim:·}█{dim: max $2.37 · 4 Nov}
+
+ {dim:  RUN    JOB           KEY         STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED}
+{bg:selbg:▌}{c250,bg:selbg:✓}{bg:selbg: rjrcz  board-review  card:0003   48s ago  reply      15s   $0.06      3.0k     751        0                }
+ {dim:✓} raxus  board-review  card:0003   1m ago   run        23s   $0.19     28.2k    1.6k        1
+ {dim:✓} r6xmr  board-build   card:0003   2m ago   reply    1m05s   $0.23      3.1k    8.2k        0
+ {dim:✓} r87qp  board-review  card:0002   4m ago   run        13s   $0.15     28.2k     733        0
+ {dim:✓} rbpt4  board-build   card:0003   4m ago   run        15s   $0.16     28.2k    1.0k        1
+ {dim:✓} rfzrb  board-review  card:0002   27m ago  reply      25s   $0.10      3.5k    1.7k        1
+ {dim:✓} rh3s7  board-review  card:0002   27m ago  run        19s   $0.17     28.2k    1.1k        0
+ {dim:✓} ruhfj  board-review  card:0001   28m ago  run        18s   $0.15     28.2k     813        0
+ {dim:✓} axb5w  board-build   card:0002   29m ago  attach     44s   $0.00         0       0        0
+ {dim:✓} rzhbe  board-build   card:0002   30m ago  run      1m12s   $0.37     28.1k    9.0k        1
+ {dim:✓} rqyuf  board-review  card:0001   31m ago  reply      13s   $0.05      2.9k     869        0
+ {dim:✓} r3fnj  board-review  card:0001   32m ago  run        19s   $0.18     28.2k    1.2k        0
+ {dim:✓} rv4yw  board-build   card:0001   33m ago  run        22s   $0.20     28.1k    2.1k        0
+ {dim:✓} a4c8m  board-build   card:0001   35m ago  attach     32s   $0.00         0       0        0
+ {dim:✓} acyy3  board-build   card:0001   36m ago  attach     13s   $0.00         0       0        0
+ {dim:✓} r9t2d  board-build   card:0001   37m ago  run        54s   $0.31     37.7k    7.8k        1
+ {dim:✓} ryhbk  board-groom   card:0003   37m ago  run        32s   $0.01     28.7k    4.3k        3
+ {dim:✓} r2mbr  board-groom   card:0001   37m ago  run        24s   $0.01     28.7k    3.0k        1
+   {dim:↓ 4 more}
+ {bold:Show cue's state on each card}
+ {dim:run rjrcz · board-review · reply of run raxus · 4 Nov 19:16 · sonnet-5-5}
+   start-up 3.0k ($0.01) · cache read 342.8k · output 751 · 7 turns · 6 tool calls
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open run}  [tab] by job  [f] last 7 days     {dim:/ filter}  {dim:esc by day}  {dim:? keys}

@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   JOB                  TRIGGER            STATE                  
+ ▲ ask-claude           manual             harness hold           
+ ✗ broken                                  invalid                
+ ⏸ nightly-digest       cron 0 7 * * 1-5   paused                 
+▌⏸ review-prs           every 10m          paused                                                             
+ ⏸ sync-docs            every 1h           paused                 
+ ● triage-issues        every 15m          active                 
+
+ review-prs
+ every 10m · command gate
+
+ CHECKED  RESULT   SUMMARY
+ 17:55    quiet    0 items · 0 new
+ 17:55    items    4 new · 4 new pull requests
+
+
+
+
+
+
+
+
+
+
+
+
+
+✓ paused review-prs
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[u] resume  [n] run once  [⏎] open     i inbox  N new  ? keys  q quit

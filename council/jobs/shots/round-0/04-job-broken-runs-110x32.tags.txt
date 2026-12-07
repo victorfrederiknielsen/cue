@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:broken}   {bold:[Runs]}  {dim: Items }  {dim: Gate log }  {dim: Spec }  
+
+ {dim:  RUN    STATUS    STARTED   TOOK    COST  SUMMARY}
+{bg:selbg:▌}{red,bg:selbg:✗}{bg:selbg: rjufv  failed    27s ago     2s   $0.09  The build of card 0010 failed: TestServeMove expects 303 and gets…}
+ {red:✗} rwn6e  failed    31s ago     2s   $0.09  The build of card 0010 failed: TestServeMove expects 303 and gets…
+ {red:✗} rhq9t  failed    51s ago     2s   $0.09  The build of card 0010 failed: TestServeMove expects 303 and gets…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:run rjufv}
+ {dim:run rjufv · started 22:42 · took 2s}
+   {red:✗ }item: The build of card 0010 failed: TestServeMove expects 303 and gets 500, because bin/board is not
+   on the test's PATH.
+{dim:retry puts its unfinished items back to ready}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[R] retry}  [⏎] open  [a] attach     {dim:tab next tab}  {dim:/ filter}  {dim:esc jobs}  {dim:? keys}

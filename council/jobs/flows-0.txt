@@ -1,0 +1,21 @@
+size 110 32
+shot 00-start-inbox-110x32
+key esc
+shot 01-jobs-110x32
+key j
+key j
+shot 01b-jobs-selected-broken
+size 80 24
+shot 02-jobs-80x24
+size 160 44
+shot 03-jobs-160x44
+size 110 32
+key enter
+shot 04-job-broken-runs-110x32
+key esc
+key k
+key k
+key enter
+shot 05-job-runs-110x32
+size 80 24
+shot 06-job-runs-80x24

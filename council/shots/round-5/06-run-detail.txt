@@ -1,0 +1,32 @@
+cue  6 jobs  ▲ claude-code unhealthy                                                           ◆ 4 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run rv86x · review-prs   ? 1 question · ! 1 stuck
+ started 12s ago · took 3s
+
+   ITEM   STATUS    TITLE                     SOURCE
+▌? ig5r7  question  Refactor auth middleware  pr:acme/web#1202:opened-ask                                     
+ ! iq3hz  stuck     WIP: rate limits          pr:acme/api#88:opened-fail
+ ✓ i973j  done      Add dark mode toggle      pr:acme/web#1201:opened
+ ✓ i3e24  done      Bump Go to 1.26           pr:acme/api#90:opened
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ Refactor auth middleware
+ 11s ago · pr:acme/web#1202:opened-ask · item ig5r7 · run rv86x
+   ? Approve with the open nit on line 42?
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[r] reply  [d] dismiss  [L] log     esc review-prs  ? keys

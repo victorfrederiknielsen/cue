@@ -1,0 +1,16 @@
+# The Job tab of a job that a lifecycle installed, and the Lifecycle tab (CUE-20.2), at 80x24.
+# Run it on a sample daemon with its own CUE_HOME and CUE_CONFIG (test/jobs-fixture.sh), where
+# a job comes from an install folder. Each screen must fit in 78 columns.
+#   CUE_DRIVE_SCRIPT=test/drive/sources.txt CUE_DRIVE_OUT=/tmp/cue-sources/shots go test ./internal/tui -run TestDrive
+
+size 80 24
+# The TUI opens on the inbox when something waits: go back to the Jobs tab.
+key esc
+# Move from the lifecycle heading to the first job of the lifecycle.
+key j
+# The Job tab: each row names where its value comes from.
+key ,
+shot job-tab-installed-80x24
+# The Lifecycle tab: model, limit, and the rows that the install folder sets.
+key tab
+shot lifecycle-tab-80x24

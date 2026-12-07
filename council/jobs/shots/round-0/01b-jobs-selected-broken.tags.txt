@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}{dim: · 1 queued}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {dim:  JOB        TRIGGER   STATE               TODAY}
+ {green:●} ask        every 1h  next in 59m         $0.21
+ {green:●} ask-open   every 1h  next in 59m         $0.10
+{bg:selbg:▌}{red,bg:selbg:▲}{bg:selbg: broken     every 1h  failures hold       $0.27                                                             }
+ {green:●} guarded    every 1h  next in 59m         $0.25
+ {green:●} qa-long    every 1h  next in 59m         $0.62
+ {blue:⠧} qa-stream  every 1h  {blue:running} · 1 queued  $0.00
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:broken}
+ {dim:every 1h · command gate · last check 51s ago · normal priority}
+   {red:▲ }failures hold: 3 failed runs in a row; last: The build of card 0010 failed: TestServeMove expects 303
+   and gets 500, because bin/board is not on the test's PATH.
+   {dim:51s ago   }items   1 item
+{dim:cue stopped the job; clearing the hold keeps your own pause}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[h] clear hold}  [e] edit  [⏎] open     {dim:i inbox}  {dim:s stats}  {dim:N new}  {dim:? keys}  {dim:q quit}

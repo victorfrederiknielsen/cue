@@ -1,0 +1,12 @@
+This diff builds a spec that says: "At most 20 findings become line comments. The rest go
+into the body."
+
+diff --git a/contrib/dev-cue/post.ts b/contrib/dev-cue/post.ts
+--- a/contrib/dev-cue/post.ts
++++ b/contrib/dev-cue/post.ts
+@@ -1,3 +1,8 @@
+ export function lineComments(findings: Finding[]) {
+-  return [];
++  // Every finding becomes a line comment.
++  return findings.map(f => ({ path: f.path, line: f.line, body: f.body }));
+ }

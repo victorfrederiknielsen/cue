@@ -1,0 +1,32 @@
+cue  6 jobs · 1/4 running                                                                      ◆ 2 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ run r6t97 · ask   ✓ done
+ started 38s ago · took 2s · $0.12
+
+   ITEM   STATUS    TITLE              SOURCE
+▌✓ i2ja6  done      QA deploy-6: 0009  deploy:b38facf95040                                                    
+
+ → mcp__playwright__browser_click {"element": "review \u2192 on 9005", "target": "e41"}
+ → mcp__playwright__browser_snapshot {}
+ → mcp__playwright__browser_navigate http://127.0.0.1:7471/card/9005
+ → mcp__playwright__browser_click {"element": "done \u2192", "target": "e12"}
+ → Bash cue report done item:i2ja6
+ = I found no bugs in the move feature and filed no cards.  **What passed** - **Board page:** Clicking "revie…
+ GUARD    DECISION     TOOL      CALL
+ 22:09:06 allow        Bash      cue report probe
+ 22:09:06 allow        Read      /tmp/cue-runview/s/runs/r6t97/input.json
+ 22:09:07 allow        mcp__play…http://127.0.0.1:7471/
+ 22:09:07 allow        mcp__play…{"element":"review → on 9005","target":"e41"}
+ 22:09:07 allow        mcp__play…{}
+ 22:09:07 allow        mcp__play…http://127.0.0.1:7471/card/9005
+ 22:09:07 allow        mcp__play…{"element":"done →","target":"e12"}
+ 22:09:07 allow        Bash      cue report done item:i2ja6
+
+
+
+
+ QA deploy-6: 0009
+ 37s ago · deploy:b38facf95040 · item i2ja6 · run r6t97
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[a] attach  [L] log     esc back  ? keys

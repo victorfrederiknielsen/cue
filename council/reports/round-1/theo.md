@@ -1,0 +1,9 @@
+SCORE: 4/10. The grid looks right on paper, but nearly every table cuts text in the wrong place. TODAY, TRIES, COST, the run REASON and the inbox DETAIL never show at 110 columns. At 80x24 the header lines overflow and STATE shrinks to one glyph.
+
+1. high · all tables. short() counts ANSI escape bytes, so styled rows are cut 10-40 columns early (TODAY is only "…", RUN "refj…", question "nit o…"). The %-10s padding on styled flags misaligns START. Fix: lay out plain, truncate and pad, then style; or measure with lipgloss.Width and cut with ansi.Truncate.
+2. high · 17/18 at 80x24. The header (98), legend (85) and column header (104) overflow. STATE, the column that tells you what to do, shrinks to one glyph while TRIGGER, GATE and MODE stay whole. Fix: give each column a priority and drop whole columns by width; never cut STATE or JOB; drop "machine 0/4" from the header first.
+3. high · 14. The inbox filter does nothing. Fix: filter on ref, job and detail, and show "2 of 5".
+4. med · 07. The invalid error prints twice, the first copy 133 columns wide. Fix: print it once, with a hanging indent.
+5. med · 09/20. REF is ID noise, JOB repeats REF, DETAIL is cut twice, the harness row ends with an empty colon, and the order changes after a reply. Fix: ID in the tooltip, DETAIL takes the rest of the width, needs-you first, human labels.
+6. med · 03/04/06/12. The run:, item: and job: prefixes repeat the column headers. KIND, KEY and MODE are the same on every row. Run detail selects a done item. Cost shows as both $0.0000 and $0.00. The run header has a 6-space gap. The reply form cuts the question. Fix: drop the prefixes, put waiting items first, use 2 decimals, wrap the question.
+Minor: the gate log has no header and a 1-space indent; the jobs tooltip ends in "· …"; the help says "any key closes" twice.

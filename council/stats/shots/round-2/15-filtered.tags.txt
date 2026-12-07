@@ -1,0 +1,32 @@
+{bold:cue}{dim:  3 jobs}                                                                                    {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Stats}  {dim:by }{dim:job} {dim:item} {dim:day} {bold:[run]} {dim:  filter }{bold:sample:0129}                                               {dim:last 30 days}
+ {bold:$0.94} in 5 runs{dim: · }start-up 61% of the cost{dim: · }1 failed{dim: · }4 refused
+ {dim:cost a day}  all on 16 Oct
+
+ {dim:  RUN    JOB           KEY          STARTED  KIND      TOOK    COST  START-UP  OUTPUT  REFUSED}
+{bg:selbg:▌}{c250,bg:selbg:✓}{bg:selbg: scujj  board-review  sample:0129  19d ago  reply      51s   $0.08      2.5k    6.0k        0               }
+ {dim:✓} s222q  board-review  sample:0129  19d ago  run      1m47s   $0.28     44.8k    4.0k        0
+ {dim:✓} sjhzk  board-build   sample:0129  19d ago  run      2m07s   $0.36     43.7k    5.6k        0
+ {red:✗} sf2vv  board-build   sample:0129  19d ago  run      1m41s   $0.20     49.7k     599        2
+ {dim:✓} sr6md  board-groom   sample:0129  19d ago  run        23s   $0.01     42.0k     782        2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ {bold:Pin a card to the top}
+ {dim:run scujj · board-review · reply of run s222q · 16 Oct 08:15 · sonnet-5-5}
+   start-up 2.5k ($0.01){dim: · }cache read 19.1k{dim: · }output 6.0k{dim: · }19 turns{dim: · }21 tool calls
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[⏎] open run}  [tab] by job     {dim:f period}  {dim:/ filter}  {dim:esc clear filter}  {dim:? keys}

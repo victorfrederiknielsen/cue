@@ -1,0 +1,4 @@
+lifecycle:flow  2 jobs
+▲ lifecycle: stages must list at least one job
+file     /jobs/flow.lifecycle.yaml
+jobs     a, b

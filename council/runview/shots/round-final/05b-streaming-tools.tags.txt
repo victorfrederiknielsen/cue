@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                                                      {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rynvc}{dim: · }qa-stream                                                                         {blue:⠏} {blue:running}{dim: · 11m}
+ {blue:⠏} QA deploy-7: 0010, 0011                                                                 {dim:deploy:9c1e07d2aa41}
+
+  {dim:Message}    {bold:[}{bold:Tools 311 · }{red,bold:20 refused}{bold:]}
+ {dim:────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+   {dim:↑ 291 more}
+   {dim:22:20:13  }browser snapshot  
+   {dim:22:20:15  }browser navigate  http://127.0.0.1:7471/card/9004
+   {dim:22:20:17  }browser snapshot  
+   {dim:22:20:21  }browser navigate  http://127.0.0.1:7471/card/9005
+   {dim:22:20:23  }browser snapshot  
+   {dim:22:20:25  }browser navigate  http://127.0.0.1:7471/card/9000
+   {dim:22:20:27  }browser snapshot  
+   {dim:22:20:29  }browser navigate  http://127.0.0.1:7471/card/9001
+   {dim:22:20:31  }browser snapshot  
+   {dim:22:20:33  }browser navigate  http://127.0.0.1:7471/card/9002
+   {dim:22:20:35  }browser snapshot  
+ {red:✗} {dim:22:20:39  }{red:browser evaluate  }() => location.href
+   {dim:22:20:41  }browser navigate  http://127.0.0.1:7471/card/9003
+   {dim:22:20:44  }browser snapshot  
+   {dim:22:20:46  }browser navigate  http://127.0.0.1:7471/card/9004
+   {dim:22:20:48  }browser snapshot  
+   {dim:22:20:50  }browser navigate  http://127.0.0.1:7471/card/9005
+   {dim:22:20:52  }browser snapshot  
+   {dim:22:20:54  }browser navigate  http://127.0.0.1:7471/card/9000
+{bg:selbg:▌  }{c250,bg:selbg:22:20:56  }{bg:selbg:browser snapshot                                                                                 }
+
+
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[T] take over}  [x] cancel     {dim:tab message}  {dim:j/k move}  {dim:/ filter}  {dim:esc back}  {dim:? keys}

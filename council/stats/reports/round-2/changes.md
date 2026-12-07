@@ -1,0 +1,13 @@
+- A run that cue has no record of shows a dim "n/a" for its cost and its tokens, in the TUI and in cue stats; JSON writes null and CSV an empty field. A run with a record keeps its numbers, also a zero: an attach that made no API call costs $0.00. "n/a" is in the help legend, so "–" means only "job file removed" (Theo 1, Ines 2, Ines 3).
+- A failed run shows "✗ failed" and its own reason, never a reason that only repeats the ✗ (Mara 2, Ines 1). The sample's failed runs now carry plausible reasons.
+- One notation for counts, before the call: "refused most  ×15 Bash curl", "denied  ×2 Bash curl …" (Theo 4, Ines 4). Refusals group by program, and by subcommand for git, go, gh, cue and the like.
+- A list that loses items at a narrow width ends in a dim "+N" (Theo 3).
+- Day detail shows only what the row lacks: the jobs by cost, what failed runs cost, and the calls refused most (Mara 1).
+- At 80 columns the run table lets KIND give way before REFUSED (Mara 3).
+- A narrow strip first shortens "start-up 52% of the cost" to "start-up 52%", so the failed and refused counts stay (Ines 5).
+- Day rows have a glyph cell: a red ✗ on a day with failed runs (Ines 6).
+- Job rows show no live job state; only "–" for a job whose file is gone (Mara 5).
+- Item detail in a job scope: "whole item: $0.78", and the whole item's status only when it differs from the job's (Mara 6, Mara 3 leftover).
+- Breadcrumbs use the plain date with two spaces after "Stats"; tables keep the padded day; the CLI run table pads the day too, so the times line up (Theo 2, Mara).
+- The help line for tab names what it does on Stats (Mara 4). cue stats --by day lost its unlabelled bar (Mara, Theo 6).
+- Not changed: a scope cue on the item glyph inside a job drill (Theo 5); the glyphs are right for their scope, and the detail block names both scopes.

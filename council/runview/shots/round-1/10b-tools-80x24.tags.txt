@@ -1,0 +1,24 @@
+{bold:cue}{dim:  6 jobs}{dim: · }{blue:1/4 running}                                        {amber,bold:◆ 2 in inbox}{dim:  i}
+{dim:────────────────────────────────────────────────────────────────────────────────}
+ {bold:run rynvc}{dim: · }qa-stream                                            {blue:⠴} {blue:running}{dim: · 6m}
+ {blue:⠴} QA deploy-7: 0010, 0011                                  {dim:deploy:9c1e07d2aa41} 
+
+  {dim:Message}    {bold:[}{bold:Tools 175 · }{red,bold:11 refused}{bold:]}   
+ {dim:──────────────────────────────────────────────────────────────────────────────}
+   {dim:↑ 165 more}
+   22:15:28  browser navigate  http://127.0.0.1:7471/card/9005               
+   22:15:30  browser snapshot                                                
+ {red:✗} 22:15:32  browser evaluate  () => location.href                      {red:refused}
+   22:15:34  browser navigate  http://127.0.0.1:7471/card/9000               
+   22:15:36  browser snapshot                                                
+   22:15:38  browser navigate  http://127.0.0.1:7471/card/9001               
+   22:15:40  browser snapshot                                                
+   22:15:42  browser navigate  http://127.0.0.1:7471/card/9002               
+   22:15:44  browser snapshot                                                
+{bg:selbg:▌  22:15:48  browser navigate  http://127.0.0.1:7471/card/9003                  }
+
+ allowed{dim: · rule mcp: mcp__playwright__browser_navigate}
+   {dim:mcp__playwright__browser_navigate · http://127.0.0.1:7471/card/9003}
+
+{dim:────────────────────────────────────────────────────────────────────────────────}
+{bold:[T] take over}  [x] cancel     {dim:tab message}  {dim:j/k move}  {dim:esc back}  {dim:? keys}

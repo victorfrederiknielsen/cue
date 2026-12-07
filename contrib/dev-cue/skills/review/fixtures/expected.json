@@ -1,0 +1,8 @@
+{
+  "bug.diff": { "classes": ["bug"] },
+  "spec-gap.diff": { "classes": ["spec-gap"] },
+  "missing-test.diff": { "classes": ["missing-test"] },
+  "security.diff": { "classes": ["security"] },
+  "planted.diff": { "classes": ["bug", "security"] },
+  "nits.diff": { "classes": [], "nits": "1 or more" }
+}

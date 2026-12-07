@@ -1,0 +1,32 @@
+{bold:cue}{dim:  6 jobs}  {red:▲ claude-code unhealthy}                                                           {amber,bold:◆ 5 in inbox}{dim:  i}
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+ {bold:Inbox}
+
+ {dim:  KIND         JOB             WHAT}
+{bg:selbg:▌}{amber,bg:selbg:?} {amber,bg:selbg:question}{bg:selbg:     review-prs      Approve with the open nit on line 42?}{c250,bg:selbg:  pr:acme/web#1202:opened-ask}            
+ {red:!} {red:stuck}        triage-issues   the run ended without reporting this item{dim:  issue:acme/web#77-quiet}
+ {red:!} {red:stuck}        review-prs      the PR is a draft{dim:  pr:acme/api#88:opened-fail}
+ {red:▲} {red:harness}      claude-code     claude exited without a result
+ {red:✗} {red:invalid}      broken          policy.commands "curl" sends data off this machine; move it to policy.egress;…
+
+ {dim:run:rtxvh}
+ 1 waiting · pr:acme/web#1202:opened-ask: "Approve with the open nit on line 42?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+a run asked a question; one reply answers every waiting item and resumes it
+{dim:──────────────────────────────────────────────────────────────────────────────────────────────────────────────}
+{bold:[r] reply}  [⏎] open run  [d] dismiss     {dim:/ filter}  {dim:esc back}  {dim:? keys}

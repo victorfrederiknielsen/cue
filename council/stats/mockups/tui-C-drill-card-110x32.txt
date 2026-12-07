@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                        inbox empty
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Stats  by job [card] day run   job board-build                                last 30 days · $22.10 · 71 runs
+
+   KEY        TITLE                                  RUNS TRIES    COST  TO DONE  REFUSED  RUN COST
+▌○ card:0002  Move cards between columns with keys      6     2   $0.71     open        2  ▁▇▅▄▅█
+ ✓ card:0001  Board TUI lists the columns and their…    7     1   $1.12      26m        1  ▁▇▅▄▅█▄
+ ○ card:0019  Archive cards older than a week           5     3   $0.94     open        6  ▁█▆▅▆
+ ✓ card:0018  Search cards by title                     3     0   $0.55       4h        0  ▁█▆
+ ✓ card:0017  Show the column counts in the header      3     0   $0.49       2h        0  ▁█▆
+
+
+
+
+
+
+
+
+
+ Move cards between columns with keys
+ card:0002 · first check 3 Nov 14:06 · not done · 2 tries
+   groom $0.01 ✓ · build $0.37 ✓ · attach $0.09 · review $0.17 → reply $0.27
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] runs of card:0002  [tab] by day  [/] filter     esc all jobs  ? keys

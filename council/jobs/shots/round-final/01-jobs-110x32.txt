@@ -1,0 +1,32 @@
+cue  6 jobs · 2/4 running · 1 queued                                                           ◆ 5 in inbox  i
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ [Jobs]   Runs · 2 running
+
+   JOB        TRIGGER   STATE               LAST RUN    TODAY
+▌● ask        every 1h  next in 59m         ✓ 34s ago   $0.21                                                 
+ ? ask-open   every 1h  waits for you       ? 32s ago   $0.10
+ ▲ broken     every 1h  failures hold       ✗ 10s ago   $0.27
+ ● guarded    every 1h  next in 59m         ✓ 7s ago    $0.37
+ ⠋ qa-long    every 1h  running             ✓ 9s ago    $0.62
+ ⠋ qa-stream  every 1h  running · 1 queued              $0.00
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ask
+ every 1h · command gate · last check 37s ago · normal priority
+   36s ago   items   1 item
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[n] run now  [c] check  [p] pause  [⏎] open     tab runs  s stats  N new  ? keys  q quit

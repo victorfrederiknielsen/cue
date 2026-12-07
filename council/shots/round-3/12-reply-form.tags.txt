@@ -1,0 +1,32 @@
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+            {dim:╭────────────────────────────────────────────────────────────────────────────────────╮}            
+            {dim:│} {bold:Reply to run reh97}                                                                 {dim:│}            
+            {dim:│} One reply answers every question and resumes the run.                              {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:pr:acme/web#1202:opened-ask}                                                        {dim:│}            
+            {dim:│} Approve with the open nit on line 42?                                              {dim:│}            
+            {dim:│} ›                                                                                  {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {dim:message (optional, for the whole run)}                                              {dim:│}            
+            {dim:│} ›                                                                                  {dim:│}            
+            {dim:│}                                                                                    {dim:│}            
+            {dim:│} {bold:[ctrl+s] send}  {dim:↑↓ move  esc cancel}                                                 {dim:│}            
+            {dim:╰────────────────────────────────────────────────────────────────────────────────────╯}            
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              
+                                                                                                              

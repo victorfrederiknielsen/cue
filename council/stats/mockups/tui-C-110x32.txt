@@ -1,0 +1,32 @@
+cue  3 jobs                                                                                        inbox empty
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Stats  by [job] card day run                                                last 30 days · $41.27 · 212 runs
+
+   JOB               RUNS     COST  PER RUN  START-UP  FAILED  REFUSED  COST A DAY                  SHARE
+▌  board-build         71   $22.10    $0.31     40.2k       5       21  ▇▆▃▁ ▄█ ▇▄▃▁▃▆▇▄▃▁▄▅█▇▅▃▆▅  ████████
+   board-review        68   $15.60    $0.23     38.9k       3       12  ▂▁▄▂ ▆▅ ▃▇▄▁▅ ▂▆▄▁▇█▄▂▇▅▁█  █████▋
+   board-groom         73    $3.57    $0.05     35.1k       1        5  ▇▅▅▃ █▃██▂▆▂▇▄▇▁▆▁▂▄▁▇▂▇▆▃  █▎
+
+
+
+
+
+
+
+
+
+
+
+
+ board-build · 71 runs · $22.10
+   start-up 40.2k cache tokens a run is 38% of its cost · 5 failed cost $0.02 · 21 refusals
+   most refused: Bash git commit (9), Bash gofmt -w (6)
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[⏎] cards of board-build  [tab] by card  [/] filter     esc jobs  ? keys

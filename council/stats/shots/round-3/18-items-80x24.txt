@@ -1,0 +1,24 @@
+cue  3 jobs                                                      ◆ 2 in inbox  i
+────────────────────────────────────────────────────────────────────────────────
+ Stats  board-build › by [item] day run                            last 30 days
+ $19.49 in 72 runs · start-up 49% of the cost · 11 failed · 93 refused
+ cost a day  ▁▂▁▂·▂▁▄▅▁▁··▃▂█·▁··▁▂▂▁▄▄·▁▂▄ max $2.42 · 21 Oct
+
+   KEY          TITLE                RUNS  RETRIES     COST  TO DONE  REFUSED
+▌✓ sample:0127  Count the open ques…    2        1    $0.59    6m25s        3   
+ ✓ sample:0114  Export the board as…    2        1    $0.58   18m23s        6
+ ✓ sample:0117  Show who moved a ca…    2        1    $0.58    8m38s        3
+ ✓ sample:0149  Export the board as…    2        0    $0.56    8m01s        0
+ ✓ sample:0124  Highlight cards tha…    2        1    $0.55   12m19s        6
+ ✓ sample:0139  Show blocked cards      2        1    $0.55   11m20s        8
+ ✓ sample:0152  Show who moved a ca…    2        1    $0.55   18m48s        5
+ ✓ sample:0138  Limit the work in p…    2        1    $0.52    5m16s        7
+   ↓ 39 more
+ Count the open questions per column
+ sample:0127 · in board-build: done in 6m25s, 1 retry · whole item: $0.93
+   board-groom     $0.01  ✓
+   board-build     $0.59  ✗ ✓
+   board-review    $0.33  ✓ ✓ reply
+
+────────────────────────────────────────────────────────────────────────────────
+[⏎] runs  [tab] by day     f period  / filter  esc by job  ? keys

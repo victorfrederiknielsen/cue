@@ -790,7 +790,6 @@ cost.
 
 A **protocol 2 gate** declares its types, and has up to four hooks. A gate written with
 the TypeScript kit (`gate.file`) speaks it. A command gate speaks it with `gate.protocol: 2`.
-The full design and the council's review are in `council/gates/drafts/v4.md`.
 
 **Types.** `<gate> --describe` prints `{version, kit, hooks, migrate, types, hash}`, and
 `card` when the gate declares one (kit 9; see "The job card"). The

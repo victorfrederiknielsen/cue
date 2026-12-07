@@ -83,7 +83,6 @@ a build without it is `dev`, with its commit.
 | `internal/cli` | commands, `doctor`, and the service: launchd and signing in `service_darwin.go`, systemd in `service_linux.go` |
 | `internal/tui` | the TUI; `jobrows.go` is the Jobs tab row model; `drive_test.go` captures screens for reviews |
 | `schema/job.v1.json` | the job file schema |
-| `council/` | the design council: brief, flows, screen captures, reports |
 | `test/` | end-to-end scripts and sample daemons |
 | `backlog/` | the task tracker ([Backlog.md](https://github.com/MrLesk/Backlog.md)): `config.yml` and one file per task in `tasks/` |
 | `docs/specs/` | one spec per task, `<task id>.md`, and the task's plan and stage documents in `<task id>/`; `README.md` has the format |
@@ -154,8 +153,8 @@ spec PR without waiting.
   rule needs an attack input and an allowed form in `internal/guard/attacks_test.go`, and
   Linux-only cases go in a `_linux_test.go` file. Run `test/ci.sh` on both platforms, for
   example Linux in a `golang` container, before a guard or sandbox change merges.
-- The TUI keeps the council's rules (see README): one meaning per key, glyph, and colour;
+- The TUI keeps its rules (see "Reading the screens" in the README): one meaning per key, glyph, and colour;
   only valid keys in the key bar; the detail block at the bottom; ANSI-aware widths with
   `fit`, `cell`, and `rcell`; relative times; no line wider than the screen.
-- To review a TUI change, capture screens with `council/capture.sh <round>` against the
-  sample daemon, or with `TestDrive` and your own flow script.
+- To review a TUI change, capture screens with `TestDrive` and a flow script against a
+  sample daemon (`test/council-fixture.sh`). `internal/tui/drive_test.go` shows how.

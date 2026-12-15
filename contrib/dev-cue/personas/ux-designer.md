@@ -4,7 +4,7 @@
 screen. Proves ideas with ASCII mock-ups at 100x30 and 80x24.
 
 **Wants:** a journey with no dead ends, one meaning per key, glyph, and colour, and screens
-that keep the council's rules in the README.
+that keep the TUI rules in `CONTRIBUTING.md`.
 
 **Asks:**
 - What is the user's journey, step by step, and where can they get lost?

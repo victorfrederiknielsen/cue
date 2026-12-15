@@ -43,7 +43,7 @@ and Grep tools, not `find`.
    first line `# <title>`, then the slice's scope in a few short paragraphs, with the
    documents' sections that it covers. The gate turns each into a task `<task>.<n>` that
    waits for the slice before it. Do not list the later slices under Open questions.
-4. Read what the task touches: `README.md`, `AGENTS.md`, `docs/design.md`, and the code
+4. Read what the task touches: `README.md`, `docs/reference.md`, `AGENTS.md`, `docs/design.md`, and the code
    and tests that the change would follow. Name existing code by file and line.
 5. Write the spec to `<dir>/out/spec.md`, in the format of `docs/specs/README.md`. Its
    first line is `# <data.task>: <data.title>`. Keep it under 60 KB. The spec has a

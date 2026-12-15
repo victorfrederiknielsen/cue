@@ -96,7 +96,7 @@ done
 "$CUE" resume job:slow >/dev/null
 "$CUE" run job:slow --param n=1 >/dev/null
 sleep 2
-RUN=$("$CUE" runs --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["id"])')
+RUN=$("$CUE" runs job:slow --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
 PID=$("$CUE" show run:"$RUN" --json | python3 -c '
 import json,sys
 ps = json.load(sys.stdin)["processes"] or []
@@ -139,7 +139,7 @@ $GITC -C "$E/up" push -q origin main
 want "install of the fixture lifecycle exits 0" "[ $code = 0 ]"
 "$CUE" run job:slow --param n=2 >/dev/null
 sleep 2
-RUN=$("$CUE" runs --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["id"])')
+RUN=$("$CUE" runs job:slow --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
 PID=$("$CUE" show run:"$RUN" --json | python3 -c '
 import json,sys
 ps = json.load(sys.stdin)["processes"] or []

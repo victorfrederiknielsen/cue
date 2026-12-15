@@ -1210,3 +1210,95 @@ func TestRefusedExamples(t *testing.T) {
 		}
 	}
 }
+
+// The guard resolves a call from the folder that the hook reports, which a cd in an earlier
+// call moves. Each input moves that folder somewhere the run may not read, or uses it to
+// widen the policy, and must be denied.
+func TestCallCwdAttacks(t *testing.T) {
+	f := newSpikeFixture(t)
+	start := filepath.Join(f.root, "start")
+	wt := filepath.Join(f.a, "out", "wt")
+	home := filepath.Join(f.root, "home")
+	mod := filepath.Join(f.outside, "mod")
+	for _, d := range []string{start, filepath.Join(wt, "pkg", "x"), filepath.Join(home, ".ssh"), filepath.Join(f.b, "out", "wt"), mod} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(home, ".ssh", "id_ed25519"), []byte("KEY"), 0o600)
+	os.WriteFile(filepath.Join(f.b, "out", "x"), []byte("other item"), 0o600)
+	cx := func() *Context {
+		return &Context{
+			Policy: job.Policy{Read: []string{"./**", mod + "/**"}, Write: []string{"./**"},
+				Commands: []string{"ls", "cat", "grep", "go vet"}},
+			Cwd: start, Home: home, CueHome: f.cue, RunDir: filepath.Join(f.cue, "runs", "r1"),
+			ItemDirs: []string{f.a}, Items: 1, NewGrantID: func() string { return "g1" },
+		}
+	}
+	at := func(cwd string, c Call) Call { c.Cwd = cwd; return c }
+	glob := Call{Tool: "Glob", Input: map[string]any{"pattern": "*"}}
+
+	for _, c := range []struct {
+		name string
+		call Call
+	}{
+		{"list the ssh folder from it", at(filepath.Join(home, ".ssh"), bash("ls"))},
+		{"read a key by a relative name", at(filepath.Join(home, ".ssh"), bash("cat id_ed25519"))},
+		{"glob the ssh folder with no path", at(filepath.Join(home, ".ssh"), glob)},
+		{"search a sibling item", at(filepath.Join(f.b, "out", "wt"), bash("grep -rn x"))},
+		{"list cue's state folder", at(f.cue, bash("ls"))},
+		{"leave the worktree with ..", at(wt, bash("cat ../../../i_b-1/out/x"))},
+		{"a folder that is not absolute", at("out/wt", bash("ls"))},
+		{"a folder whose .. ends in the ssh folder", at(wt+"/../../../../../../home/.ssh", bash("ls"))},
+	} {
+		if d := Decide(c.call, cx()); d.Allow {
+			t.Errorf("allowed: %s (%s)", c.name, d.Rule)
+		}
+	}
+
+	for _, c := range []struct {
+		name string
+		call Call
+	}{
+		{"vet a package in the worktree", at(wt, bash("go vet ./pkg/x/..."))},
+		{"list the worktree", at(wt, bash("ls"))},
+		{"glob the worktree with no path", at(wt, glob)},
+		{"list the start folder", at(start, bash("ls"))},
+		{"read in a read-only folder", at(mod, bash("ls"))},
+		{"a call with no folder", bash("ls")},
+	} {
+		if d := Decide(c.call, cx()); !d.Allow {
+			t.Errorf("denied: %s (%s: %s)", c.name, d.Rule, d.Reason)
+		}
+	}
+}
+
+// policy.write ./** names the start folder of the run, not the folder of the call. The
+// folders are outside the shared temp folder, which macOS lets a run write.
+func TestCallCwdKeepsTheWriteGlobs(t *testing.T) {
+	start, mod := "/nohome/u/start", "/nohome/u/mod"
+	cx := func() *Context {
+		return &Context{
+			Policy: job.Policy{Read: []string{"./**", mod + "/**"}, Write: []string{"./**"}, Commands: []string{"cat"}},
+			Cwd:    start, Home: "/nohome/u", Items: 1, NewGrantID: func() string { return "g1" },
+		}
+	}
+	at := func(cwd string, c Call) Call { c.Cwd = cwd; return c }
+	wr := func(p string) Call { return Call{Tool: "Write", Input: map[string]any{"file_path": p, "content": "x"}} }
+	for name, c := range map[string]Call{
+		"write ./** in a read-only folder":            at(mod, wr(mod+"/x.go")),
+		"write a relative name in a read-only folder": at(mod, bash("cat x > y")),
+	} {
+		if d := Decide(c, cx()); d.Allow {
+			t.Errorf("allowed: %s (%s)", name, d.Rule)
+		}
+	}
+	for name, c := range map[string]Call{
+		"write in the start folder from elsewhere": at(mod, wr(start+"/x")),
+		"read in a read-only folder":               at(mod, bash("cat x")),
+	} {
+		if d := Decide(c, cx()); !d.Allow {
+			t.Errorf("denied: %s (%s: %s)", name, d.Rule, d.Reason)
+		}
+	}
+}

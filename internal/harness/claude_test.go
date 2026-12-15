@@ -419,7 +419,7 @@ func TestGuardParagraph(t *testing.T) {
 			t.Errorf("the paragraph lacks %q", e.Name)
 		}
 	}
-	for _, want := range []string{"Read tool with `offset` and `limit`", "`grep -rn`"} {
+	for _, want := range []string{"Read tool with `offset` and `limit`", "`grep -rn`", "run `cd <checkout>` as a call of its own first"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("the paragraph lacks %q", want)
 		}

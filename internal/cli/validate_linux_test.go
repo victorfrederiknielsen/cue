@@ -76,8 +76,10 @@ func TestValidatePrintsGateHostsAndWarns(t *testing.T) {
 	if err := os.WriteFile(gateFile, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	head := "version: 1\nskill: dev:review\nargs: \"\"\ncwd: " + cwd + "\nharness: claude-code\npermission: auto\n" +
-		"trigger: {every: 3m}\npolicy:\n  skills: [dev:review]\n"
+	// A skill with no plugin prefix: a plugin skill needs the plugin installed, which the
+	// test home lacks, and validate would warn about it.
+	head := "version: 1\nskill: review\nargs: \"\"\ncwd: " + cwd + "\nharness: claude-code\npermission: auto\n" +
+		"trigger: {every: 3m}\npolicy:\n  skills: [review]\n"
 	jobs := map[string]string{
 		"with-hosts": head + "gate: {file: g.gate.ts, env: [TYPESAFE_API_KEY], hosts: [api.typesafe.ai]}\n",
 		"no-hosts":   head + "gate: {file: g.gate.ts, env: [TYPESAFE_API_KEY]}\n",

@@ -63,6 +63,49 @@ type Context struct {
 	NewGrantID   func() string
 }
 
+// callCwd gives the context of one call. The hook reports the folder that the call starts
+// in, and a cd in an earlier Bash call moves it, so the guard resolves relative paths, and
+// finds the item of a go test call, from that folder. A folder other than the run's start
+// folder must be one that the run may read. The globs of policy.read and policy.write keep
+// the start folder as their base, so a cd never moves what the policy allows. With no
+// folder in the call, the context keeps the start folder. A folder that is not absolute is
+// refused.
+func callCwd(c Call, ctx *Context) (*Context, *Decision) {
+	if c.Cwd == "" {
+		return ctx, nil
+	}
+	if !filepath.IsAbs(c.Cwd) {
+		d := deny("cwd", "the working folder %q is not an absolute path", c.Cwd)
+		return ctx, &d
+	}
+	cwd := filepath.Clean(c.Cwd)
+	if ctx.Cwd != "" && canon(cwd) == canon(ctx.Cwd) {
+		return ctx, nil
+	}
+	if d := decidePath(cwd, readGlobs(ctx), "read", ctx, true); !d.Allow {
+		d = deny("cwd", "the working folder %s: %s", cwd, d.Reason)
+		return ctx, &d
+	}
+	cc := *ctx
+	cc.Policy.Read = pinGlobs(readGlobs(ctx), ctx)
+	cc.Policy.Write = pinGlobs(ctx.Policy.Write, ctx)
+	cc.Cwd = cwd
+	return &cc, nil
+}
+
+// pinGlobs gives each glob as an absolute glob, with the working folder of ctx as the base
+// of a relative one.
+func pinGlobs(globs []string, ctx *Context) []string {
+	if globs == nil {
+		return nil
+	}
+	out := make([]string, len(globs))
+	for i, g := range globs {
+		out[i] = resolve(g, ctx.Cwd, ctx.Home)
+	}
+	return out
+}
+
 func deny(rule, reason string, a ...any) Decision {
 	return Decision{Allow: false, Rule: rule, Reason: fmt.Sprintf(reason, a...)}
 }
@@ -87,6 +130,10 @@ func Decide(c Call, ctx *Context) (d Decision) {
 	}
 	if v := secretIn(c.Input, ctx.Secrets); v != "" {
 		return deny("secret-scan", "the call contains the value of secret %s", v)
+	}
+	ctx, refused := callCwd(c, ctx)
+	if refused != nil {
+		return *refused
 	}
 	tool := c.Tool
 	switch {

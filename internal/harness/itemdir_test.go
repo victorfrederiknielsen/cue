@@ -22,6 +22,10 @@ func TestItemFoldersInTheSettings(t *testing.T) {
 	if slices.Contains(allow, "Edit(//s/items/j/i_a-1/**)") {
 		t.Error("the whole item folder is writable")
 	}
+	// The out folder is an additional directory, so a cd into it lasts to the next Bash call.
+	if dirs, _ := s["permissions"].(map[string]any)["additionalDirectories"].([]string); !slices.Equal(dirs, []string{"/s/items/j/i_a-1/out"}) {
+		t.Errorf("additionalDirectories = %v", dirs)
+	}
 	writes := s["sandbox"].(map[string]any)["filesystem"].(map[string]any)["allowWrite"].([]string)
 	// On Linux every run also writes its private temp folder (RunTemp); macOS has none.
 	var tmp []string
@@ -35,6 +39,9 @@ func TestItemFoldersInTheSettings(t *testing.T) {
 	s = ClaudeCode{}.Settings(j, "/tmp/cue-run", "cue", "/tmp/cue-cwd")
 	if w := s["sandbox"].(map[string]any)["filesystem"].(map[string]any)["allowWrite"].([]string); !slices.Equal(w, tmp) {
 		t.Errorf("allowWrite = %v", w)
+	}
+	if _, ok := s["permissions"].(map[string]any)["additionalDirectories"]; ok {
+		t.Error("a protocol 1 job got additionalDirectories")
 	}
 }
 

@@ -93,3 +93,30 @@ func TestTestItemOfAWorkingFolder(t *testing.T) {
 		}
 	}
 }
+
+// A run starts in its job's folder and then runs cd into the worktree in its item's out
+// folder, as a call of its own. The hook reports the new folder with each later call, and
+// the guard checks go vet and go test from there.
+func TestGoCallsAfterACdIntoTheWorktree(t *testing.T) {
+	f := newSpikeFixture(t)
+	wt := filepath.Join(f.a, "out", "wt")
+	start := filepath.Join(f.root, "start")
+	os.MkdirAll(filepath.Join(wt, "pkg", "x"), 0o755)
+	os.MkdirAll(start, 0o755)
+	cx := func() *Context {
+		c := f.testCtx(testRule(3))
+		c.Policy.Read = []string{filepath.Join(f.root, "elsewhere") + "/**"}
+		c.Cwd = start
+		return c
+	}
+	for _, cmd := range []string{"go vet ./pkg/x/...", "go build ./pkg/x/...", testPrefix + " ./pkg/x/..."} {
+		c := bash(cmd)
+		if d := Decide(c, cx()); d.Allow {
+			t.Errorf("%q from the start folder: allowed", cmd)
+		}
+		c.Cwd = wt
+		if d := Decide(c, cx()); !d.Allow {
+			t.Errorf("%q after cd %s: %s: %s", cmd, wt, d.Rule, d.Reason)
+		}
+	}
+}

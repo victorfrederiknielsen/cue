@@ -3,10 +3,12 @@
 [![CI](https://github.com/victorfrederiknielsen/cue/actions/workflows/ci.yml/badge.svg)](https://github.com/victorfrederiknielsen/cue/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-cue runs Claude Code agents in the background on your own machine. You write a job: when
-to look for work, how to find it, and which skill does the work. cue starts the runs, keeps
-track of every piece of work, and asks you when an agent needs a decision. A guard checks
-every tool call before it runs.
+cue is a daemon that runs Claude Code skills for you, unattended, on your own machine. You
+tell it where to find work, such as new pull requests or failed builds, and which skill
+handles each piece. cue runs the skill, follows each piece of work until it is done, and
+puts anything that needs your decision in one inbox.
+
+A guard checks every tool call before it runs, so an agent can do only what its job allows.
 
 You follow it all in one terminal app: what needs you, what runs, and what it costs.
 

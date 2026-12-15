@@ -14,7 +14,7 @@ commands, and the words. It starts from the approved PRD.
    real images, and commits them next to the document. Link no other image. The mock-up
    stays as the text twin.
 4. **Words**: the terms and messages that the user reads. One term per concept.
-5. **Rules check**: how the design keeps the TUI council's rules in the README: one
+5. **Rules check**: how the design keeps the TUI rules in `CONTRIBUTING.md`: one
    meaning per key, glyph, and colour; only valid keys in the key bar; the detail block
    at the bottom; no line wider than the screen.
 6. **Prototype**: when the job builds one, what it shows, what it leaves out, and how to

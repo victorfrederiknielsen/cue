@@ -1,7 +1,8 @@
 # Working on cue
 
-Read `README.md` first: it has the goals, the concepts, and the main design decisions.
-`docs/design.md` has the detail: the item transition table, the guard, the shim, recovery,
+Read `README.md` first: it says what cue is, how to install it, and how it keeps runs safe.
+`docs/reference.md` describes every feature for users, and `CONTRIBUTING.md` is the short
+version of this file for people. `docs/design.md` has the detail: the item transition table, the guard, the shim, recovery,
 and the alternatives that were rejected. Change it when a change alters the design.
 
 ## Build and test
@@ -149,7 +150,7 @@ spec PR without waiting.
   rule needs an attack input and an allowed form in `internal/guard/attacks_test.go`, and
   Linux-only cases go in a `_linux_test.go` file. Run `test/ci.sh` on both platforms, for
   example Linux in a `golang` container, before a guard or sandbox change merges.
-- The TUI keeps its rules (see "Reading the screens" in the README): one meaning per key, glyph, and colour;
+- The TUI keeps its rules (see "Work on the TUI" in `CONTRIBUTING.md`): one meaning per key, glyph, and colour;
   only valid keys in the key bar; the detail block at the bottom; ANSI-aware widths with
   `fit`, `cell`, and `rcell`; relative times; no line wider than the screen.
 - To review a TUI change, capture screens with `TestDrive` and a flow script against a

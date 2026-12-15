@@ -44,7 +44,7 @@ tools, not `find`.
 
 ## What you may change
 
-- Code, tests, `README.md`, and `docs/design.md`.
+- Code, tests, `README.md`, `docs/reference.md`, and `docs/design.md`.
 - Not `.github/`, `backlog/`, `docs/specs/`, `contrib/*/.cue/`, `.gitattributes`, or
   `.gitmodules`. The gate refuses the whole change when you touch one of them. The gate
   sets the task's status itself.
@@ -78,7 +78,7 @@ exception is the spike of "Screen capture", which runs only `TestShots`.
    spec names. Then run `cue report progress <ref> "Writing the code"`. Build what the
    spec says, and only that. The spec's Design and Tests sections are in its
    `## Build appendix`. Its "Not in scope" is on the decision page. Add the tests that the spec's **Tests** section lists.
-   Update `README.md` and `docs/design.md` when the change alters what they say. At the
+   Update `README.md`, `docs/reference.md`, and `docs/design.md` when the change alters what they say. At the
    end of this step, run `cue report progress <ref> --step "Code written"`.
 5. For a `fix` item: read `files.ci_log`, find the cause, and fix it in the checkout. Fix
    only what CI reports.

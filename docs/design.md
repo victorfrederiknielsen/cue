@@ -1375,6 +1375,14 @@ the guard's rewrite adds one.
 **Deny rules bypass the guard.** A call that a deny rule stops never reaches the hook. The
 shim also reads denied calls from the event stream, so the audit stays complete.
 
+**The working folder of a call.** The hook reports the folder that each call starts in
+(`cwd`), and a `cd` in an earlier Bash call moves it. The guard resolves relative paths, a
+Glob or Grep with no path, and the item of a `go test` call from that folder. A folder other
+than the run's start folder must be in `policy.read`, an item folder, or the run folder;
+otherwise the guard refuses the call. A folder that is not absolute is refused, and a call
+with no folder keeps the start folder. The globs of `policy.read` and `policy.write` keep the
+start folder as their base, so `./**` names the same files after a `cd`.
+
 **It denies by default.** Each tool needs a rule:
 
 | Tool | Allowed when |

@@ -104,7 +104,9 @@ func GuardParagraph(pol job.Policy) string {
 	return "Give each Bash call as one plain command with literal arguments. The guard refuses: " +
 		strings.Join(names, "; ") + ". To search, use `grep -rn` and `ls`. " +
 		"To read part of a file, use the Read tool with `offset` and `limit`. " +
-		"In another folder, start the call with `cd <folder> &&`. " +
+		"To work in a checkout in an item's out folder, run `cd <checkout>` as a call of its own first: " +
+			"the folder stays for the next calls, and relative paths such as `./pkg/...` resolve there. " +
+			"The guard checks a relative path against the folder that the call starts in, not after a `cd` in the same call. " +
 		"Do not poll for a file that a subagent writes; wait for the subagent to finish."
 }
 
@@ -430,9 +432,26 @@ func (ClaudeCode) Settings(j *job.Job, runDir, cueBin, cwd string, itemDirs ...s
 				"hooks":   []any{map[string]any{"type": "command", "command": shellWord(bin) + " hook", "timeout": 30}},
 			}},
 		},
-		"permissions": map[string]any{"allow": allow, "deny": deny},
+		"permissions": permissions(allow, deny, itemDirs),
 		"sandbox":     sandbox,
 	}
+}
+
+// permissions is the permissions block of a run's settings. Each item's out folder is an
+// additional directory: Claude Code keeps the Bash working folder after a cd into it, so a
+// later call such as go test ./pkg runs there and the guard reads ./pkg in that folder.
+// Without it, Claude Code resets the folder to the job's cwd after each call. The folder is
+// in allowWrite already, and the guard still decides every call.
+func permissions(allow, deny, itemDirs []string) map[string]any {
+	p := map[string]any{"allow": allow, "deny": deny}
+	var dirs []string
+	for _, d := range itemDirs {
+		dirs = append(dirs, filepath.Join(d, "out"))
+	}
+	if len(dirs) > 0 {
+		p["additionalDirectories"] = dirs
+	}
+	return p
 }
 
 func shellWord(s string) string {

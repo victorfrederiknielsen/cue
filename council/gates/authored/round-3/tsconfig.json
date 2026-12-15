@@ -1,2 +1,0 @@
-{ "compilerOptions": { "strict": true, "noEmit": true, "target": "es2022", "module": "nodenext", "allowImportingTsExtensions": true, "skipLibCheck": true, "types": ["node"], "typeRoots": ["/tmp/gk/node_modules/@types"] },
-  "include": ["listen.gate.ts", "listen.test.ts", "linear.gate.ts", "linear.test.ts", "pulls.gate.ts", "pulls.test.ts"] }

@@ -129,11 +129,7 @@ func (m model) selSetting() (setRow, bool) {
 // openSettingsFromScreen is the , key. On a job row it opens the Job tab, and on a lifecycle
 // heading the Lifecycle tab; elsewhere it opens the Global tab.
 func (m model) openSettingsFromScreen() (tea.Model, tea.Cmd) {
-	switch m.screen {
-	case scInit:
-		m.setNote("settings open from the jobs list, a job, and the other lists")
-		return m, nil
-	case scSettings:
+	if m.screen == scSettings {
 		return m, nil
 	}
 	name, lifecycle := "", ""

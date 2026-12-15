@@ -134,8 +134,8 @@ func TestJobRows(t *testing.T) {
 // pressJ sends one key and returns the model.
 func pressJ(t *testing.T, m model, k string) model {
 	t.Helper()
-	nm, _ := press(m, k)
-	return nm
+	nm, _ := m.Update(keyMsg(k))
+	return nm.(model)
 }
 
 func TestJobRowsSelection(t *testing.T) {

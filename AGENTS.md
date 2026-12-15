@@ -23,12 +23,9 @@ go run ./cmd/cue-dev    # the TUI from source, restarted on every save
 test/demo.sh            # the TUI on a sample daemon in /tmp/cue-demo
 CUE_SERVICE_E2E=1 test/service-e2e.sh # install, doctor, reinstall with a run, and uninstall of the Linux service; needs a systemd user session; changes the real user's units
 test/webhook-e2e.sh     # webhook deliveries on a sample daemon in /tmp/cue-hook (KEEP=1 keeps it)
-zsh test/forward-e2e.sh # the forwarder with a fake gh on a sample daemon in /tmp/cue-fwd: a push starts a check within 2 s
-test/init-e2e.sh        # cue init on a fixture with canned findings: hook, mirror, gates, guard; no model calls; needs bin/cue (test/build.sh bin/cue) or CUE
-```
+zsh test/forward-e2e.sh # the forwarder with a fake gh on a sample daemon in /tmp/cue-fwd: a push starts a check within 2 s```
 
-The scripts that CI runs (`test/ci.sh`, `test/e2e.sh`, `test/init-e2e.sh`,
-`test/build.sh`, `test/release-build.sh`, `test/release-check.sh`, and
+The scripts that CI runs (`test/ci.sh`, `test/e2e.sh`, `test/build.sh`, `test/release-build.sh`, `test/release-check.sh`, and
 `test/upgrade-check.sh`) start with `#!/bin/bash` and use bash 3.2 syntax, the bash of macOS.
 
 Go 1.26 (`go.mod` pins the toolchain). Dependencies: Bubble Tea v1.3.6, Bubbles v0.21.0,
@@ -74,7 +71,6 @@ a build without it is `dev`, with its commit.
 | `internal/shim` | one process per run: process tree, guard socket, journal, timeout, exit record; the first message of a run with context files (`context.go`) |
 | `internal/guard` | the tool-call decision: shell parsing, paths, commands, repos, egress, MCP |
 | `internal/lifecycleinstall` | `cue install lifecycle:`: the plan of files from a source folder, the install record of that folder (`record.go`), and the all-or-none write |
-| `internal/initaudit` | cue init: snapshot, inventory, production scan, findings and their checks, recipes, rendered jobs and gates (`assets/`), the mirror and its hook |
 | `internal/harness` | the Claude Code adapter: settings file, system prompt, arguments |
 | `internal/protocol` | files and messages between the daemon, shim, and hook |
 | `internal/proc` | the process table and process start values: BSD sysctls on macOS, `/proc` on Linux |
@@ -83,7 +79,6 @@ a build without it is `dev`, with its commit.
 | `internal/cli` | commands, `doctor`, and the service: launchd and signing in `service_darwin.go`, systemd in `service_linux.go` |
 | `internal/tui` | the TUI; `jobrows.go` is the Jobs tab row model; `drive_test.go` captures screens for reviews |
 | `schema/job.v1.json` | the job file schema |
-| `council/` | the design council: brief, flows, screen captures, reports |
 | `test/` | end-to-end scripts and sample daemons |
 | `backlog/` | the task tracker ([Backlog.md](https://github.com/MrLesk/Backlog.md)): `config.yml` and one file per task in `tasks/` |
 | `docs/specs/` | one spec per task, `<task id>.md`, and the task's plan and stage documents in `<task id>/`; `README.md` has the format |
@@ -154,8 +149,8 @@ spec PR without waiting.
   rule needs an attack input and an allowed form in `internal/guard/attacks_test.go`, and
   Linux-only cases go in a `_linux_test.go` file. Run `test/ci.sh` on both platforms, for
   example Linux in a `golang` container, before a guard or sandbox change merges.
-- The TUI keeps the council's rules (see README): one meaning per key, glyph, and colour;
+- The TUI keeps its rules (see "Reading the screens" in the README): one meaning per key, glyph, and colour;
   only valid keys in the key bar; the detail block at the bottom; ANSI-aware widths with
   `fit`, `cell`, and `rcell`; relative times; no line wider than the screen.
-- To review a TUI change, capture screens with `council/capture.sh <round>` against the
-  sample daemon, or with `TestDrive` and your own flow script.
+- To review a TUI change, capture screens with `TestDrive` and a flow script against a
+  sample daemon (`test/council-fixture.sh`). `internal/tui/drive_test.go` shows how.

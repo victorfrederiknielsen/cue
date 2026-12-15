@@ -133,7 +133,6 @@ const (
 	scInbox
 	scStats
 	scRuns // the Runs tab of the top level
-	scInit // the audit of a repository by cue init
 	// scSettings is the Settings screen: the Job and Global tabs.
 	scSettings
 	// scCard is the card of one job: what it does and when an item passes. It is full screen.
@@ -349,10 +348,6 @@ type model struct {
 
 	// navSeq counts cursor moves that need a load. Only the load of the last move runs.
 	navSeq int
-
-	// ini is the audit on the Init screen. It stays when you leave the screen, so the
-	// audit keeps running and I comes back to it.
-	ini *initState
 
 	// sw reads and writes the settings files; set is the state of the Settings screen.
 	sw  settings.Writer
@@ -589,15 +584,12 @@ func (m *model) setNote(s string) {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if nm, cmd, ok := m.initMsg(msg); ok {
-		return nm, cmd
-	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		return m, nil
 	case tickMsg:
-		return m, tea.Batch(m.load(), m.initLoad(), tick())
+		return m, tea.Batch(m.load(), tick())
 	case settledMsg:
 		if msg.seq != m.navSeq {
 			return m, nil
@@ -614,10 +606,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return nm, cmd
 	case flashMsg:
 		m.setFlash(string(msg))
-		return m, tea.Batch(m.load(), m.initLoad())
+		return m, m.load()
 	case errMsg:
 		m.setErr(string(msg))
-		return m, tea.Batch(m.load(), m.initLoad())
+		return m, m.load()
 	case settingConfirmMsg:
 		return m.settingConfirm(msg), nil
 	case settingWidenMsg:
@@ -784,8 +776,6 @@ func (m model) listLen() int {
 		return m.statsLen()
 	case scRuns:
 		return len(m.runList())
-	case scInit:
-		return m.initLen()
 	case scSettings:
 		return len(m.setRows())
 	case scCard:
@@ -962,11 +952,6 @@ func (m model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	s := k.String()
-	nm, cmd, ok := m.initKey(s)
-	if ok {
-		return nm, cmd
-	}
-	m = nm
 	if m.screen == scSettings {
 		if nm, cmd, ok := m.settingsKey(s); ok {
 			return nm, cmd

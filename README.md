@@ -3,7 +3,7 @@
 [![CI](https://github.com/victorfrederiknielsen/cue/actions/workflows/ci.yml/badge.svg)](https://github.com/victorfrederiknielsen/cue/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-cue runs Claude Code skills on a schedule, on events, or on command. It tracks each piece
+cue runs agentic skills on a schedule, on events, or on command. It tracks each piece
 of work, asks you when a run needs a decision, and checks every tool call against the
 job's policy.
 
@@ -353,7 +353,7 @@ paused. With `NO_COLOR`, the glyphs keep the meaning.
 
 ### Known limits
 
-- Claude Code is the only agent harness.
+- Claude Code is the only harness so far. The harness is a setting of each job (`harness: claude-code`), so others can be added.
 - cue is for one user on one machine. It has no web UI and opens no public port. Webhooks
   reach it through `gh webhook forward` or a tunnel that you run.
 - cue delivers work at least once, not exactly once.

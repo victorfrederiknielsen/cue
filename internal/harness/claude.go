@@ -105,8 +105,8 @@ func GuardParagraph(pol job.Policy) string {
 		strings.Join(names, "; ") + ". To search, use `grep -rn` and `ls`. " +
 		"To read part of a file, use the Read tool with `offset` and `limit`. " +
 		"To work in a checkout in an item's out folder, run `cd <checkout>` as a call of its own first: " +
-			"the folder stays for the next calls, and relative paths such as `./pkg/...` resolve there. " +
-			"The guard checks a relative path against the folder that the call starts in, not after a `cd` in the same call. " +
+		"the folder stays for the next calls, and relative paths such as `./pkg/...` resolve there. " +
+		"The guard checks a relative path against the folder that the call starts in, not after a `cd` in the same call. " +
 		"Do not poll for a file that a subagent writes; wait for the subagent to finish."
 }
 

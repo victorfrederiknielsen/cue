@@ -3,9 +3,8 @@
 [![CI](https://github.com/victorfrederiknielsen/cue/actions/workflows/ci.yml/badge.svg)](https://github.com/victorfrederiknielsen/cue/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-cue runs agentic skills on a schedule, on events, or on command. Each run is sandboxed to
-what its job allows. cue tracks each piece of work, and asks you when a run needs a
-decision.
+cue runs agents on a schedule, on events, or on command, and keeps you informed about
+every run.
 
 > **Status:** cue is early software. It runs on macOS and Linux, for one user on one
 > machine. No release is published yet, so you build it from source. Expect changes to

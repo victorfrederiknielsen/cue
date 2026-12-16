@@ -248,40 +248,72 @@ func TestExecTestStopsAFolderThatGrowsTooBig(t *testing.T) {
 	}
 }
 
-// goNamedProc starts a copy of sleep that is called go, so that its process name is go.
+// goNamedProc starts a process with the given name that sleeps, and returns its pid, its
+// start value, and a channel that closes when it ends. It uses a copy of sleep with that
+// name when a short run of the copy succeeds. A multi-call sleep (the coreutils of newer
+// Linux) picks its program from the file name, so a copy called go prints "unknown
+// program" and exits at once; a check of the running copy can still catch it alive under
+// load. Then it runs a shell script with that name: on Linux a script gets the name of
+// its file, and the loop keeps the shell itself alive.
 func goNamedProc(t *testing.T, name string, setpgid bool) (int, int64, chan struct{}) {
+	t.Helper()
+	if _, err := exec.LookPath("sleep"); err != nil {
+		t.Skip("sleep is not installed")
+	}
+	if bin, ok := namedSleep(t, name); ok {
+		c := exec.Command(bin, "300")
+		c.Args[0] = "sleep"
+		pid, st, waited := startTestCmd(t, setpgid, c)
+		if namedAndAlive(pid, st, name) {
+			return pid, st, waited
+		}
+	}
+	script := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nwhile :; do sleep 1; done\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pid, st, waited := startTestCmd(t, setpgid, exec.Command(script))
+	if !namedAndAlive(pid, st, name) {
+		t.Skip("cannot start a process with the name " + name)
+	}
+	return pid, st, waited
+}
+
+// namedSleep copies sleep to a file with the given name, and reports whether the copy
+// sleeps when it runs under that name: "<name> 0" must exit 0.
+func namedSleep(t *testing.T, name string) (string, bool) {
 	t.Helper()
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {
-		t.Skip("sleep is not installed")
+		return "", false
 	}
 	b, err := os.ReadFile(sleep)
 	if err != nil {
-		t.Skip("sleep cannot be copied")
+		return "", false
 	}
 	bin := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(bin, b, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// A multi-call sleep (coreutils on newer Linux) picks its applet from argv[0], so argv[0]
-	// stays sleep. The process name still comes from the file name.
-	c := exec.Command(bin, "300")
+	c := exec.Command(bin, "0")
 	c.Args[0] = "sleep"
-	pid, st, waited := startTestCmd(t, setpgid, c)
-	if namedAndAlive(pid, st, name) {
-		return pid, st, waited
+	return bin, c.Run() == nil
+}
+
+// A multi-call sleep exits at once under another name, so goNamedProc must give a process
+// that stays alive under that name.
+func TestGoNamedProcStaysAlive(t *testing.T) {
+	for _, name := range []string{"go", "other"} {
+		pid, st, waited := goNamedProc(t, name, true)
+		select {
+		case <-waited:
+			t.Fatalf("the process called %s ended", name)
+		case <-time.After(300 * time.Millisecond):
+		}
+		if !namedAndAlive(pid, st, name) {
+			t.Errorf("the process called %s is not alive under that name", name)
+		}
 	}
-	// The copy did not stay alive under that name. On Linux a script gets the name of its
-	// file, so a shell script that is called go has the name go.
-	script := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 300\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pid, st, waited = startTestCmd(t, setpgid, exec.Command(script))
-	if !namedAndAlive(pid, st, name) {
-		t.Skip("cannot start a process with the name " + name)
-	}
-	return pid, st, waited
 }
 
 // namedAndAlive reports whether the process is alive and has the given name, after a short

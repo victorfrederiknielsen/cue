@@ -2,7 +2,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"reflect"
 	"sort"
@@ -65,13 +67,16 @@ func Load() Config {
 	return c
 }
 
-// LoadChecked reads the config file and fills in defaults. It returns an error for bad
-// syntax or a bad type, and a warning for each unknown key. A missing file is not an error.
-// On an error, the Config holds the defaults.
+// LoadChecked reads the config file and fills in defaults. It returns an error for a file
+// that cannot be read, bad syntax, a bad type, or a bad value, and a warning for each unknown
+// key. A missing file is not an error. On an error, the Config holds the defaults.
 func LoadChecked() (Config, []string, error) {
 	b, err := os.ReadFile(paths.ConfigFile())
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return withDefaults(Config{}), nil, nil
+	}
+	if err != nil {
+		return withDefaults(Config{}), nil, fmt.Errorf("config.yaml: %w", err)
 	}
 	return ParseChecked(b)
 }
@@ -81,6 +86,9 @@ func ParseChecked(b []byte) (Config, []string, error) {
 	c := Config{}
 	var warns []string
 	if err := yaml.Unmarshal(b, &c); err != nil {
+		return withDefaults(Config{}), nil, fmt.Errorf("config.yaml: %w", err)
+	}
+	if err := c.check(); err != nil {
 		return withDefaults(Config{}), nil, fmt.Errorf("config.yaml: %w", err)
 	}
 	var m map[string]any
@@ -115,6 +123,30 @@ func Live(old, new Config) Config {
 	old.Notify = new.Notify
 	old.KeepRuns = new.KeepRuns
 	return old
+}
+
+// check refuses the values that withDefaults would otherwise hide: negative counts, a daily
+// cost that is not a finite number of 0 or more, and a negative keep_runs.
+func (c Config) check() error {
+	var p []string
+	for _, n := range []struct {
+		key string
+		v   int
+	}{{"max_runs", c.MaxRuns}, {"max_gates", c.MaxGates}, {"max_runs_per_hour", c.MaxRunsPerHour}} {
+		if n.v < 0 {
+			p = append(p, fmt.Sprintf("%s must be 0 or more, not %d", n.key, n.v))
+		}
+	}
+	if !job.ValidDollars(c.DailyCost) {
+		p = append(p, fmt.Sprintf("daily_cost must be a number of dollars, 0 or more, not %v", c.DailyCost))
+	}
+	if c.KeepRuns < 0 {
+		p = append(p, "keep_runs must be more than 0")
+	}
+	if len(p) > 0 {
+		return errors.New(strings.Join(p, "; "))
+	}
+	return nil
 }
 
 func withDefaults(c Config) Config {

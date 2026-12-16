@@ -79,12 +79,14 @@ var PolicyGroup = []string{"read", "write", "commands", "skills", "agents", "mcp
 
 // PolicyOther lists the fields of job.Policy that the policy form does not edit. They are not
 // lists of names: an egress rule is an object, and a spike or a test rule is an object, and a TLS flag is not a list.
+// write_instructions is a list, but it lets a run change the instructions of later runs, so it stays in the file.
 var PolicyOther = map[string]string{
-	"egress":     "edit in file",
-	"spike":      "edit in file",
-	"test":       "edit in file",
-	"system_tls": "edit in file",
-	"max_egress": "edit in file",
+	"egress":             "edit in file",
+	"spike":              "edit in file",
+	"test":               "edit in file",
+	"system_tls":         "edit in file",
+	"max_egress":         "edit in file",
+	"write_instructions": "edit in file",
 }
 
 // Path returns the key path as a list.
@@ -392,6 +394,9 @@ func Parse(r Row, in string) (Value, error) {
 		}
 		if _, err := job.ParseCron(in); err != nil {
 			return Value{}, errors.New("type a cron expression, such as 0 9 * * 1-5")
+		}
+		if err := job.CheckCron(in); err != nil {
+			return Value{}, err
 		}
 		s, err := StringScalar(in)
 		if err != nil {

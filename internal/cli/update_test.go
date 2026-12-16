@@ -372,7 +372,7 @@ func TestUpdateInstallsOnlyTheLifecyclesOfTheCheckout(t *testing.T) {
 	}
 	call := u.calls[2]
 	wt := u.calls[0].dir
-	want := []string{"install", "lifecycle:inside", "--from", filepath.Join(wt, "contrib", "inside"), "--record-from", inside}
+	want := []string{"install", "lifecycle:inside", "--from", filepath.Join(wt, "contrib", "inside"), "--record-from", inside, "--yes"}
 	if strings.Join(call.args, "\x00") != strings.Join(want, "\x00") {
 		t.Errorf("args = %q, want %q", call.args, want)
 	}

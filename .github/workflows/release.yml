@@ -1,33 +1,44 @@
-# Publishes a release when a tag v* is pushed. The tag must point at a commit on main.
-# The release notes come from docs/releases/<tag>.md when that file exists; otherwise
-# GitHub writes them from the merged pull requests.
+# Publishes a release when a tag v* is pushed. The tag must point at a commit on main, and
+# the notes file docs/releases/<tag>.md must exist (test/release-check.sh).
 #
 # The release runs on ubuntu-latest, never on a macOS runner (see ci.yml). The darwin
 # binaries are cross-built with CGO_ENABLED=0, so they need no Mac. Run test/ci.sh on a Mac
 # before you tag.
+#
+# Two jobs, and only "publish" can write to the repository:
+#   build    checks the tag and the notes file, runs test/ci.sh, builds the four archives,
+#            and tests the linux/amd64 archive. Its token can only read.
+#   publish  deletes a draft that an earlier run left, creates the release as a draft,
+#            uploads the files, and then makes the release public. It stops when the tag
+#            already has a public release. It runs no code of the repository.
+#
+# Each action is pinned to a full commit SHA, with its version in a comment.
 name: release
 
 on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+          persist-credentials: false
+
+      - name: Check the tag and the notes file
+        run: test/release-check.sh "$GITHUB_REF_NAME"
 
       - name: Check that the tag is on main
         run: |
@@ -36,6 +47,20 @@ jobs:
             echo "tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main"
             exit 1
           fi
+
+      - id: go
+        name: Read the Go toolchain from go.mod
+        run: |
+          v=$(sed -n 's/^toolchain go//p' go.mod)
+          [ -n "$v" ] || v=$(sed -n 's/^go //p' go.mod)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
 
       - run: test/ci.sh
 
@@ -47,12 +72,74 @@ jobs:
           done
           [ "$(ls dist/*.tar.gz | wc -l | tr -d ' ')" -eq 4 ] || { echo "the release has more or fewer than four archives"; exit 1; }
 
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Test the linux/amd64 archive
         run: |
-          notes=(--generate-notes)
-          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then
-            notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
-          fi
-          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --verify-tag "${notes[@]}"
+          (cd dist && sha256sum -c SHA256SUMS)
+          t=$(mktemp -d)
+          tar -xzf "dist/cue-$GITHUB_REF_NAME-linux-amd64.tar.gz" -C "$t"
+          bin="$t/cue-$GITHUB_REF_NAME-linux-amd64/cue"
+          "$bin" version
+          "$bin" version | grep -qF "$GITHUB_REF_NAME" || { echo "the archive does not print $GITHUB_REF_NAME"; exit 1; }
+          [ -f "$t/cue-$GITHUB_REF_NAME-linux-amd64/LICENSES/gofont.txt" ] || { echo "the archive has no LICENSES/gofont.txt"; exit 1; }
+
+      - name: Copy the notes file
+        run: mkdir notes && cp "docs/releases/$GITHUB_REF_NAME.md" notes/
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: notes
+          path: notes/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: notes
+          path: notes
+
+      - name: Check the files
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          [ "$(ls dist/*.tar.gz | wc -l | tr -d ' ')" -eq 4 ] || { echo "the release has more or fewer than four archives"; exit 1; }
+          [ -s "notes/$TAG.md" ] || { echo "the notes file $TAG.md is missing or empty"; exit 1; }
+
+      - name: Delete the draft of an earlier run
+        run: |
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == env.TAG) | "\(.id) \(.draft)"' > found
+          while read -r id draft; do
+            if [ "$draft" != true ]; then
+              echo "the tag $TAG has a public release; a public release is never replaced"
+              exit 1
+            fi
+          done < found
+          while read -r id draft; do
+            echo "deleting the draft $id of an earlier run"
+            gh api -X DELETE "repos/$GH_REPO/releases/$id"
+          done < found
+
+      - name: Publish
+        run: |
+          gh release create "$TAG" dist/* --draft --title "$TAG" --verify-tag --notes-file "notes/$TAG.md"
+          id=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == env.TAG and .draft) | .id')
+          [ "$(printf '%s\n' "$id" | grep -c .)" -eq 1 ] || { echo "want one draft for $TAG, found: $id"; exit 1; }
+          gh api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false >/dev/null
+          echo "published $TAG"

@@ -26,6 +26,13 @@ func TestLoadCheckedErrors(t *testing.T) {
 		{"bad type", "max_runs: many\n"},
 		{"bad cost", "daily_cost: [1]\n"},
 		{"bad duration", "keep_runs: soon\n"},
+		{"negative max_runs", "max_runs: -1\n"},
+		{"negative max_gates", "max_gates: -2\n"},
+		{"negative max_runs_per_hour", "max_runs_per_hour: -3\n"},
+		{"negative daily_cost", "daily_cost: -5\n"},
+		{"nan daily_cost", "daily_cost: .nan\n"},
+		{"inf daily_cost", "daily_cost: .inf\n"},
+		{"negative keep_runs", "keep_runs: -1h\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,5 +137,39 @@ func TestLiveCopiesOnlyTheLiveKeys(t *testing.T) {
 	}
 	if old.MaxRuns != 4 {
 		t.Error("Live changed its argument")
+	}
+}
+
+// A bad value names the key and the value, so a person can fix the file.
+func TestLoadCheckedNamesABadValue(t *testing.T) {
+	writeConfig(t, "max_runs: -1\ndaily_cost: -5\n")
+	_, _, err := LoadChecked()
+	if err == nil {
+		t.Fatal("no error")
+	}
+	for _, want := range []string{"max_runs must be 0 or more, not -1", "daily_cost must be a number of dollars, 0 or more, not -5"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+}
+
+// A config file that cannot be read is an error; a missing file is not.
+func TestLoadCheckedUnreadable(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CUE_CONFIG", dir)
+	if _, _, err := LoadChecked(); err != nil {
+		t.Fatalf("missing file: %v", err)
+	}
+	// A folder in the place of the file cannot be read.
+	if err := os.Mkdir(filepath.Join(dir, "config.yaml"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := LoadChecked()
+	if err == nil || !strings.Contains(err.Error(), "config.yaml") {
+		t.Fatalf("error %v, want one that names config.yaml", err)
+	}
+	if c.MaxRuns != 4 {
+		t.Errorf("config after an error = %+v", c)
 	}
 }

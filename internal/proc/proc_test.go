@@ -96,3 +96,34 @@ func TestPeerPID(t *testing.T) {
 		t.Fatalf("PeerPID = %d, %v; want %d", pid, err, os.Getpid())
 	}
 }
+
+func TestExeAndArgs(t *testing.T) {
+	cmd := exec.Command("/bin/sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	exe, err := Exe(cmd.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err1 := os.Stat(exe)
+	b, err2 := os.Stat("/bin/sleep")
+	if err1 != nil || err2 != nil || !os.SameFile(a, b) {
+		t.Fatalf("Exe = %q (%v, %v); want /bin/sleep", exe, err1, err2)
+	}
+	var args []string
+	for i := 0; i < 50; i++ {
+		// The kernel shows the new arguments only after the exec.
+		if args, err = Args(cmd.Process.Pid); err == nil && len(args) == 2 && args[1] == "30" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil || len(args) != 2 || args[0] != "/bin/sleep" || args[1] != "30" {
+		t.Fatalf("Args = %q, %v", args, err)
+	}
+	if _, err := Exe(1 << 30); err == nil {
+		t.Fatal("Exe of a missing process has no error")
+	}
+}

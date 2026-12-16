@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/victorfrederiknielsen/cue/internal/card"
 	"github.com/victorfrederiknielsen/cue/internal/guard"
+	"github.com/victorfrederiknielsen/cue/internal/harness"
 	"github.com/victorfrederiknielsen/cue/internal/job"
 	"github.com/victorfrederiknielsen/cue/internal/lifecycleinstall"
 	"github.com/victorfrederiknielsen/cue/internal/paths"
@@ -352,7 +354,7 @@ func (d *Daemon) auth(next http.Handler) http.Handler {
 			http.Error(w, "callers inside a run cannot use the control socket", http.StatusForbidden)
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer "+d.token {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+d.token)) != 1 {
 			http.Error(w, "bad token", http.StatusUnauthorized)
 			return
 		}
@@ -373,6 +375,11 @@ func (d *Daemon) shimRun(pid int) string {
 
 // callerInRun reports whether pid belongs to a running run. It answers true when the
 // process table has no entry for pid, because then the caller is not identified.
+//
+// A process belongs to a run when it has CUE_RUN_ID, when it or an ancestor is the run's
+// shim or a process that the shim tracked (the same PID and start value), or when its
+// process group is the group of a tracked process. The last two find a process whose
+// parent exited: its parent is then 1, but it keeps its process group.
 func (d *Daemon) callerInRun(pid int) bool {
 	if proc.EnvValue(pid, "CUE_RUN_ID") != "" {
 		return true
@@ -382,19 +389,39 @@ func (d *Daemon) callerInRun(pid int) bool {
 		return true
 	}
 	runs, _ := d.Store.ActiveRuns()
+	if len(runs) == 0 {
+		return false
+	}
+	shims := map[int]bool{}
+	tracked := map[int]int64{}
 	for _, r := range runs {
-		// Walk up the parents: any ancestor that is a run's shim makes this a run process.
-		cur := p
-		for i := 0; i < 64 && cur.PID > 1; i++ {
-			if cur.PID == r.ShimPID {
-				return true
-			}
-			nxt, err := procGetFn(cur.PPID)
-			if err != nil {
-				break
-			}
-			cur = nxt
+		shims[r.ShimPID] = true
+		ps, _ := d.Store.Processes(r.ID)
+		for _, tp := range ps {
+			tracked[tp.PID] = tp.Start
 		}
+	}
+	// The harness leads its own process group. A group keeps its ID while a member lives,
+	// so the system does not give that ID to a new process. A leader that has exited, or
+	// that is still the tracked process, makes the caller part of the run.
+	if start, ok := tracked[p.PGID]; ok && p.PGID > 1 {
+		if g, err := procGetFn(p.PGID); err != nil || g.Start == start {
+			return true
+		}
+	}
+	cur := p
+	for i := 0; i < 64 && cur.PID > 1; i++ {
+		if shims[cur.PID] {
+			return true
+		}
+		if start, ok := tracked[cur.PID]; ok && start == cur.Start {
+			return true
+		}
+		nxt, err := procGetFn(cur.PPID)
+		if err != nil {
+			break
+		}
+		cur = nxt
 	}
 	return false
 }
@@ -423,8 +450,48 @@ func body(r *http.Request, v any) error {
 
 var errEOF = errors.New("EOF")
 
+// pathWildcards returns the names of the wildcards in a route pattern, such as job in
+// "POST /jobs/{job}/pause".
+func pathWildcards(pattern string) []string {
+	var out []string
+	for _, seg := range strings.Split(pattern, "/") {
+		if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
+			out = append(out, strings.TrimSuffix(seg[1:len(seg)-1], "..."))
+		}
+	}
+	return out
+}
+
+// wildcardNouns names the value of a wildcard in an error.
+var wildcardNouns = map[string]string{"job": "job name", "name": "name", "hold": "hold name", "id": "ID", "run": "run ID"}
+
+// checkPathValues wraps the handler of a route. It answers 400 when a path value of the
+// route is not a valid name (job.ValidName): no route gets a value such as "../x", "a/b",
+// or "", which the mux makes from an escaped path such as /jobs/..%2Fx.
+func checkPathValues(pattern string, fn http.HandlerFunc) http.HandlerFunc {
+	names := pathWildcards(pattern)
+	if len(names) == 0 {
+		return fn
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		for _, n := range names {
+			if v := r.PathValue(n); !job.ValidName(v) {
+				noun := wildcardNouns[n]
+				if noun == "" {
+					noun = n
+				}
+				fail(w, 400, fmt.Errorf("%q is not a valid %s", v, noun))
+				return
+			}
+		}
+		fn(w, r)
+	}
+}
+
+// routes registers the control API. Every route goes through checkPathValues.
 func (d *Daemon) routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+	handle := func(pattern string, fn http.HandlerFunc) { mux.HandleFunc(pattern, checkPathValues(pattern, fn)) }
+	handle("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		q := d.Queue("")
 		cfg := d.cfg()
 		writeJSON(w, map[string]any{"pid": os.Getpid(), "version": version.String(), "runs": d.Store.RunningCount(""), "cost_today": d.Store.CostToday(""),
@@ -433,10 +500,10 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 			"running":      q.Running, "slots": q.Slots, "queued": q.Queued, "borrowed": q.Borrowed, "gates": q.Gates,
 			"max_gates": q.MaxGates, "max_runs_per_hour": q.MaxRunsPerHour, "runs_last_hour": q.RunsLastHour})
 	})
-	mux.HandleFunc("GET /queue", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /queue", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, d.Queue(r.URL.Query().Get("job")))
 	})
-	mux.HandleFunc("GET /why", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /why", func(w http.ResponseWriter, r *http.Request) {
 		v, err := d.Why(r.URL.Query().Get("ref"))
 		if err != nil {
 			fail(w, 404, err)
@@ -444,7 +511,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, v)
 	})
-	mux.HandleFunc("GET /jobs", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /jobs", func(w http.ResponseWriter, r *http.Request) {
 		q := d.Queue("")
 		var out []JobView
 		for _, n := range d.jobNames() {
@@ -452,7 +519,11 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, out)
 	})
-	mux.HandleFunc("GET /jobs/{job}", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /jobs/{job}", func(w http.ResponseWriter, r *http.Request) {
+		if err := d.knownJob(r.PathValue("job")); err != nil {
+			fail(w, 404, err)
+			return
+		}
 		v := d.jobView(r.PathValue("job"), d.Queue(r.PathValue("job")))
 		if j, ok := d.Job(v.Name); ok {
 			v.Sources = jobSources(j)
@@ -460,10 +531,10 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, v)
 	})
-	mux.HandleFunc("GET /lifecycles", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /lifecycles", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, d.lifecycleViews())
 	})
-	mux.HandleFunc("GET /board", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /board", func(w http.ResponseWriter, r *http.Request) {
 		b, err := d.Board(r.URL.Query().Get("lifecycle"), r.URL.Query().Get("all") == "1", time.Now())
 		if err != nil {
 			fail(w, 404, err)
@@ -471,7 +542,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, b)
 	})
-	mux.HandleFunc("POST /lifecycles/{name}/pause", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /lifecycles/{name}/pause", func(w http.ResponseWriter, r *http.Request) {
 		res, err := d.pauseLifecycle(r.PathValue("name"))
 		if err != nil {
 			fail(w, 404, err)
@@ -480,7 +551,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.events.publish("jobs", "")
 		writeJSON(w, res)
 	})
-	mux.HandleFunc("POST /lifecycles/{name}/resume", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /lifecycles/{name}/resume", func(w http.ResponseWriter, r *http.Request) {
 		res, err := d.resumeLifecycle(r.PathValue("name"), r.URL.Query().Get("over_budget") == "1")
 		if err != nil {
 			fail(w, 404, err)
@@ -490,7 +561,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.poke()
 		writeJSON(w, res)
 	})
-	mux.HandleFunc("POST /reload", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /reload", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Lifecycle string   `json:"lifecycle"`
 			Mark      []string `json:"mark"`
@@ -514,13 +585,17 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.mu.Unlock()
 		writeJSON(w, map[string]int{"jobs": loaded, "lifecycles": lifecycles})
 	})
-	mux.HandleFunc("POST /jobs/{job}/pause", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/pause", func(w http.ResponseWriter, r *http.Request) {
+		if err := d.knownJob(r.PathValue("job")); err != nil {
+			fail(w, 404, err)
+			return
+		}
 		d.Store.EnsureJob(r.PathValue("job"))
 		d.Store.SetPaused(r.PathValue("job"), true)
 		d.events.publish("jobs", "")
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /jobs/{job}/resume", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/resume", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("job")
 		if _, ok := d.Job(name); !ok {
 			fail(w, 404, fmt.Errorf("job %s is not loaded", name))
@@ -528,21 +603,21 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		d.Store.SetPaused(name, false)
 		if r.URL.Query().Get("over_budget") == "1" {
-			d.Store.SetHold(name, "budget", "")
+			d.clearBudgetHold(name)
 		}
 		d.resetNextCheck(name)
 		d.events.publish("jobs", "")
 		d.poke()
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /pause-all", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /pause-all", func(w http.ResponseWriter, r *http.Request) {
 		for _, n := range d.jobNames() {
 			d.Store.SetPaused(n, true)
 		}
 		d.events.publish("jobs", "")
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /resume-all", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /resume-all", func(w http.ResponseWriter, r *http.Request) {
 		for _, n := range d.jobNames() {
 			if _, ok := d.Job(n); ok {
 				d.Store.SetPaused(n, false)
@@ -552,7 +627,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.poke()
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /jobs/{job}/holds/{hold}/clear", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/holds/{hold}/clear", func(w http.ResponseWriter, r *http.Request) {
 		if err := d.ClearHold(r.PathValue("job"), r.PathValue("hold")); err != nil {
 			fail(w, 400, err)
 			return
@@ -561,7 +636,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.poke()
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /jobs/{job}/holds/budget/release", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/holds/budget/release", func(w http.ResponseWriter, r *http.Request) {
 		res, err := d.ReleaseBudgetHold(r.PathValue("job"))
 		if err != nil {
 			fail(w, 400, err)
@@ -571,7 +646,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.poke()
 		writeJSON(w, res)
 	})
-	mux.HandleFunc("POST /jobs/{job}/run", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/run", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Params   map[string]string `json:"params"`
 			SkipGate bool              `json:"skip_gate"`
@@ -589,14 +664,14 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, res)
 	})
-	mux.HandleFunc("POST /jobs/{job}/check", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/check", func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := d.Job(r.PathValue("job")); !ok {
 			fail(w, 404, fmt.Errorf("job %s is not loaded", r.PathValue("job")))
 			return
 		}
 		writeJSON(w, d.check(r.PathValue("job"), "check", true, store.ManualNone))
 	})
-	mux.HandleFunc("POST /jobs/{job}/guard-test", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/guard-test", func(w http.ResponseWriter, r *http.Request) {
 		var c guard.Call
 		if err := body(r, &c); err != nil {
 			fail(w, 400, err)
@@ -609,7 +684,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, dec)
 	})
-	mux.HandleFunc("POST /jobs/{job}/remove", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/remove", func(w http.ResponseWriter, r *http.Request) {
 		res, err := d.RemoveJob(r.PathValue("job"))
 		if err != nil {
 			fail(w, 400, err)
@@ -617,15 +692,19 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, res)
 	})
-	mux.HandleFunc("GET /jobs/{job}/cursor", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /jobs/{job}/cursor", func(w http.ResponseWriter, r *http.Request) {
 		c, v, exists, types := d.Store.CursorState(r.PathValue("job"))
 		writeJSON(w, map[string]any{"cursor": c, "version": v, "exists": exists, "types": types})
 	})
-	mux.HandleFunc("POST /jobs/{job}/cursor/reset", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/cursor/reset", func(w http.ResponseWriter, r *http.Request) {
+		if err := d.knownJob(r.PathValue("job")); err != nil {
+			fail(w, 404, err)
+			return
+		}
 		d.Store.ResetCursor(r.PathValue("job"))
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /jobs/{job}/fire", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /jobs/{job}/fire", func(w http.ResponseWriter, r *http.Request) {
 		var req HookRequest
 		if err := body(r, &req); err != nil {
 			fail(w, 400, err)
@@ -635,21 +714,33 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 			fail(w, 413, fmt.Errorf("the data is over %d bytes", MaxHookBody))
 			return
 		}
+		if err := CheckHookIDs(req.Event, req.Delivery); err != nil {
+			fail(w, 400, err)
+			return
+		}
 		if len(req.Data) == 0 {
 			req.Data = json.RawMessage("{}")
 		}
 		req.Source = "fire"
 		writeJSON(w, d.Deliver(r.PathValue("job"), req))
 	})
-	mux.HandleFunc("GET /jobs/{job}/deliveries", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /jobs/{job}/deliveries", func(w http.ResponseWriter, r *http.Request) {
 		ds, _ := d.Store.Deliveries(r.PathValue("job"), atoi(r.URL.Query().Get("limit"), 50))
 		writeJSON(w, ds)
 	})
-	mux.HandleFunc("GET /jobs/{job}/checks", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /jobs/{job}/checks", func(w http.ResponseWriter, r *http.Request) {
+		if err := d.knownJob(r.PathValue("job")); err != nil {
+			fail(w, 404, err)
+			return
+		}
 		cs, _ := d.Store.Checks(r.PathValue("job"), atoi(r.URL.Query().Get("limit"), 50))
 		writeJSON(w, cs)
 	})
-	mux.HandleFunc("GET /items/{id}/checks", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /items/{id}/checks", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := d.Store.Item(r.PathValue("id")); err != nil {
+			fail(w, 404, err)
+			return
+		}
 		cs, err := d.Store.ItemChecks(r.PathValue("id"), atoi(r.URL.Query().Get("limit"), 50))
 		if err != nil {
 			fail(w, 500, err)
@@ -662,16 +753,20 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, cs)
 	})
-	mux.HandleFunc("GET /items", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /items", func(w http.ResponseWriter, r *http.Request) {
 		var st []string
 		if s := r.URL.Query().Get("status"); s != "" {
 			st = strings.Split(s, ",")
+		}
+		if err := store.CheckStatuses("item", st, store.ItemStatuses); err != nil {
+			fail(w, 400, err)
+			return
 		}
 		its, _ := d.Store.Items(r.URL.Query().Get("job"), st, atoi(r.URL.Query().Get("limit"), 200))
 		d.withCounters(its)
 		writeJSON(w, its)
 	})
-	mux.HandleFunc("GET /items/{id}", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /items/{id}", func(w http.ResponseWriter, r *http.Request) {
 		it, err := d.Store.Item(r.PathValue("id"))
 		if err != nil {
 			fail(w, 404, err)
@@ -684,16 +779,17 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.withCounters(one)
 		writeJSON(w, one[0])
 	})
-	mux.HandleFunc("POST /retry", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /retry", func(w http.ResponseWriter, r *http.Request) {
 		var req struct{ Ref string }
 		body(r, &req)
-		if err := d.Retry(req.Ref); err != nil {
+		msg, err := d.Retry(req.Ref)
+		if err != nil {
 			fail(w, 400, err)
 			return
 		}
-		writeJSON(w, map[string]bool{"ok": true})
+		writeJSON(w, map[string]any{"ok": true, "message": msg})
 	})
-	mux.HandleFunc("GET /clean", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /clean", func(w http.ResponseWriter, r *http.Request) {
 		older, err := d.parseOlder(r.URL.Query().Get("older"))
 		if err != nil {
 			fail(w, 400, err)
@@ -708,7 +804,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]any{"older": older.String(), "entries": entries, "total": total})
 	})
-	mux.HandleFunc("POST /clean", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /clean", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Ref     string
 			Older   string
@@ -737,7 +833,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 			fail(w, 400, errors.New("give either ref or entries"))
 		}
 	})
-	mux.HandleFunc("POST /dismiss", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /dismiss", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Refs []string `json:"refs"`
 		}
@@ -751,15 +847,19 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		d.events.publish("items", "")
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("GET /runs", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /runs", func(w http.ResponseWriter, r *http.Request) {
 		var st []string
 		if s := r.URL.Query().Get("status"); s != "" {
 			st = strings.Split(s, ",")
 		}
+		if err := store.CheckStatuses("run", st, store.RunStatuses); err != nil {
+			fail(w, 400, err)
+			return
+		}
 		runs, _ := d.Store.RunsContext(r.Context(), r.URL.Query().Get("job"), st, atoi(r.URL.Query().Get("limit"), 100))
 		writeJSON(w, runs)
 	})
-	mux.HandleFunc("GET /runs/{id}", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /runs/{id}", func(w http.ResponseWriter, r *http.Request) {
 		run, err := d.Store.RunContext(r.Context(), r.PathValue("id"))
 		if err != nil {
 			fail(w, 404, err)
@@ -774,7 +874,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{"run": run, "items": items, "chain": chain, "audit": audit, "processes": procs,
 			"dir": paths.RunDir(run.ID), "usage": use})
 	})
-	mux.HandleFunc("POST /runs/{id}/reply", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /runs/{id}/reply", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Answers map[string]string `json:"answers"`
 			Message string            `json:"message"`
@@ -791,7 +891,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]string{"run": id})
 	})
-	mux.HandleFunc("POST /runs/{id}/attach", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /runs/{id}/attach", func(w http.ResponseWriter, r *http.Request) {
 		res, err := d.PrepareAttach(r.PathValue("id"))
 		if err != nil {
 			fail(w, 400, err)
@@ -799,7 +899,7 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, res)
 	})
-	mux.HandleFunc("POST /attaches/{id}/register", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /attaches/{id}/register", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			PID int `json:"pid"`
 		}
@@ -810,21 +910,21 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("POST /runs/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
+	handle("POST /runs/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
 		if err := d.Cancel(r.PathValue("id")); err != nil {
 			fail(w, 400, err)
 			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("GET /inbox", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /inbox", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, d.Inbox())
 	})
-	mux.HandleFunc("GET /audit", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /audit", func(w http.ResponseWriter, r *http.Request) {
 		a, _ := d.Store.Audit(r.URL.Query().Get("job"), r.URL.Query().Get("run"), atoi(r.URL.Query().Get("limit"), 200))
 		writeJSON(w, a)
 	})
-	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /stats", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		since, err := stats.ParseSince(q.Get("since"))
 		if err != nil {
@@ -843,21 +943,27 @@ func (d *Daemon) routes(mux *http.ServeMux) {
 		}
 		writeJSON(w, rep)
 	})
-	mux.HandleFunc("GET /webhook/forward", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /webhook/forward", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, d.forwardStatus(time.Now()))
 	})
-	mux.HandleFunc("GET /harnesses", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /harnesses", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, d.HarnessHolds())
 	})
-	mux.HandleFunc("POST /harnesses/{name}/probe", func(w http.ResponseWriter, r *http.Request) {
-		lastProbe[r.PathValue("name")] = time.Time{}
+	handle("POST /harnesses/{name}/probe", func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("name")
+		if _, err := harness.Get(name); err != nil {
+			fail(w, 404, fmt.Errorf("no harness %s", name))
+			return
+		}
+		_, held := d.HarnessHolds()[name]
+		lastProbe[name] = time.Time{}
 		d.probeHarnesses()
-		writeJSON(w, map[string]bool{"ok": true})
+		writeJSON(w, map[string]bool{"ok": true, "held": held})
 	})
-	mux.HandleFunc("GET /secrets/{run}", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /secrets/{run}", func(w http.ResponseWriter, r *http.Request) {
 		d.secretsFor(w, r.PathValue("run"), r.URL.Query().Get("name"))
 	})
-	mux.HandleFunc("GET /events", func(w http.ResponseWriter, r *http.Request) {
+	handle("GET /events", func(w http.ResponseWriter, r *http.Request) {
 		fl, ok := w.(http.Flusher)
 		if !ok {
 			fail(w, 500, errors.New("no streaming"))
@@ -913,6 +1019,13 @@ func (d *Daemon) secretsFor(w http.ResponseWriter, runID, name string) {
 	out := map[string]string{}
 	for _, n := range names {
 		v, err := d.Secret(n)
+		if err != nil && name != "" {
+			// The error of a grant reaches the agent through cue exec, so the error of the
+			// source, with a command's stderr, goes only to the daemon log.
+			d.logf("run %s: secret %s: %v", runID, n, err)
+			fail(w, 400, fmt.Errorf("the source of secret %s failed; the daemon log has the error", n))
+			return
+		}
 		if err != nil {
 			fail(w, 400, err)
 			return

@@ -7,10 +7,10 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
-	"unicode"
 
 	"github.com/victorfrederiknielsen/cue/internal/client"
 	"github.com/victorfrederiknielsen/cue/internal/daemon"
+	"github.com/victorfrederiknielsen/cue/internal/store"
 )
 
 // boardTitleWidth and boardWhatWidth cut the TITLE and WHAT cells, unless --wide is set.
@@ -104,23 +104,9 @@ func countOf(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-// boardText removes the control characters of a text, so that a gate cannot draw on the
-// terminal.
-func boardText(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == '\n' || r == '\t' || r == '\r':
-			return ' '
-		case unicode.IsControl(r):
-			return -1
-		}
-		return r
-	}, s)
-}
-
 // boardCut cuts a text to n characters, with an ellipsis. A width of 0 cuts nothing.
 func boardCut(s string, n int) string {
-	s = boardText(s)
+	s = store.Line(s)
 	r := []rune(s)
 	if n <= 0 || len(r) <= n {
 		return s
@@ -218,12 +204,12 @@ func writeBoardLifecycle(dst io.Writer, l daemon.BoardLifecycle, wide, all bool)
 		w := tabwriter.NewWriter(dst, 2, 4, 2, ' ', 0)
 		fmt.Fprintln(w, "KIND\tTASK\tSTAGE\tWHAT\tAGE\tACTION")
 		for _, x := range l.Waits {
-			what := boardText(x.What)
+			what := store.Line(x.What)
 			if x.Kind == "merge" && x.PRSeenAt != 0 {
 				what += " · seen " + ago(x.PRSeenAt) + " ago"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", boardText(boardWaitKind(x.Kind)), boardDash(boardText(x.Task)), boardText(x.Stage),
-				boardCut(what, whatWidth), ago(x.At), boardDash(boardText(x.Command)))
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", store.Line(boardWaitKind(x.Kind)), boardDash(store.Line(x.Task)), store.Line(x.Stage),
+				boardCut(what, whatWidth), ago(x.At), boardDash(store.Line(x.Command)))
 		}
 		w.Flush()
 	}
@@ -259,6 +245,6 @@ func writeBoardLifecycle(dst io.Writer, l daemon.BoardLifecycle, wide, all bool)
 }
 
 func writeBoardRow(w io.Writer, r daemon.BoardRow, at int64, titleWidth int) {
-	fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", boardText(r.Task), boardText(boardStageCell(r)), boardText(r.Status),
-		boardDash(boardText(r.Run)), boardPR(boardText(r.PRLink)), ago(at), boardCut(r.Title, titleWidth))
+	fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", store.Line(r.Task), store.Line(boardStageCell(r)), store.Line(r.Status),
+		boardDash(store.Line(r.Run)), boardPR(store.Line(r.PRLink)), ago(at), boardCut(r.Title, titleWidth))
 }

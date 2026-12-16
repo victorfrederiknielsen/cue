@@ -3,6 +3,7 @@ package stats
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -508,19 +509,26 @@ func contains(xs []string, x string) bool {
 	return false
 }
 
-// ParseSince reads a period such as 7d, 12h, 30m, or "all" (zero).
+// ParseSince reads a period such as 7d, 12h, 30m, or "all" (zero). A negative period is
+// an error.
 func ParseSince(s string) (time.Duration, error) {
 	s = strings.TrimSpace(s)
 	if s == "" || s == "all" {
 		return 0, nil
 	}
+	var d time.Duration
+	var err error
 	if n, ok := strings.CutSuffix(s, "d"); ok {
-		d, err := time.ParseDuration(n + "h")
-		return d * 24, err
+		d, err = time.ParseDuration(n + "h")
+		d *= 24
+	} else if n, ok := strings.CutSuffix(s, "w"); ok {
+		d, err = time.ParseDuration(n + "h")
+		d *= 24 * 7
+	} else {
+		d, err = time.ParseDuration(s)
 	}
-	if n, ok := strings.CutSuffix(s, "w"); ok {
-		d, err := time.ParseDuration(n + "h")
-		return d * 24 * 7, err
+	if err == nil && d < 0 {
+		err = fmt.Errorf("the period %s is negative", s)
 	}
-	return time.ParseDuration(s)
+	return d, err
 }

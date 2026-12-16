@@ -72,9 +72,28 @@ export GATE_FILE=$E/w/items GONE_FILE=$E/w/gone
 PATH=$(dirname $CUE):$PATH
 $CUE daemon > $E/daemon.out 2>&1 &
 DPID=$!
-trap "kill $DPID 2>/dev/null; sleep 0.5; rm -rf $E" EXIT
+# Single quotes: the trap reads DPID when the script exits, so it stops the daemon that
+# runs then, not the first one.
+trap 'kill $DPID 2>/dev/null; sleep 0.5; rm -rf $E' EXIT
+# stop_daemon ends the daemon that runs now and waits until its process has exited.
+stop_daemon() { kill $DPID 2>/dev/null; wait $DPID 2>/dev/null; }
 wait_for 5 "$CUE jobs >/dev/null 2>&1" || { bad "daemon answers"; cat $E/daemon.out; exit 1; }
 ok "daemon answers"
+
+# A second daemon on the same state folder refuses to start. It leaves the socket of the
+# first daemon in place, and the first daemon still answers.
+$CUE daemon > $E/daemon-second.out 2>&1 &
+SPID=$!
+wait_for 10 "! kill -0 $SPID 2>/dev/null"
+if kill -0 $SPID 2>/dev/null; then
+  kill $SPID 2>/dev/null; wait $SPID 2>/dev/null
+  bad "a second daemon refuses to start"
+else
+  wait $SPID; scode=$?
+  want "a second daemon refuses to start" "[ $scode -ne 0 ] && grep -q 'Another cue daemon (pid $DPID) serves $CUE_HOME' $E/daemon-second.out"
+fi
+want "the first daemon keeps its socket after the refusal" "[ -S $CUE_HOME/control.sock ] && $CUE jobs >/dev/null 2>&1"
+want "the lock file names the first daemon" "grep -q '^$DPID ' $CUE_HOME/daemon.lock"
 
 want "invalid job is reported" "$CUE jobs | grep -q 'broken.*invalid'"
 want "validate lists the problems" "$CUE validate job:broken | grep -q 'sends data off'"
@@ -82,6 +101,14 @@ want "new job starts paused" "$CUE jobs | grep 't .*paused' >/dev/null"
 
 printf '%s' '{"id":"a1","title":"A"},{"id":"ask1"},{"id":"fail1"},{"id":"quiet1"}' > $E/w/items
 want "dry check stores nothing" "$CUE check job:t | grep -q 'new.*a1' && [ \"\$($CUE items --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin) or []))')\" = 0 ]"
+
+# An unknown ref is an error with one message, and changes nothing.
+want "show of an unknown job fails" "! $CUE show job:nope >/dev/null 2>&1 && $CUE show job:nope 2>&1 | grep -q '^cue: no job nope\$'"
+want "pause of an unknown job fails and stores no row" "! $CUE pause job:nope >/dev/null 2>&1 && [ -z \"\$(sqlite3 $CUE_HOME/cue.db \"SELECT name FROM jobs WHERE name='nope'\")\" ]"
+want "an unknown run is an error" "! $CUE cancel run:nope >/dev/null 2>&1 && $CUE show run:nope 2>&1 | grep -q '^cue: no run nope\$'"
+want "an empty ref and an unknown kind are errors" "! $CUE show job: >/dev/null 2>&1 && $CUE show foo:bar 2>&1 | grep -q 'is not a ref'"
+want "an unknown item status is an error" "! $CUE items --status bogus >/dev/null 2>&1"
+want "dismiss of a job with no inbox row fails" "! $CUE dismiss job:t >/dev/null 2>&1"
 
 $CUE resume job:t >/dev/null
 wait_for 15 "$CUE runs --json | python3 -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if r and r[0][\"status\"]!=\"running\" else 1)'" || bad "first run ends"
@@ -156,7 +183,7 @@ wait_for 5 "$CUE jobs 2>/dev/null | grep -q '^slow '"
 $CUE resume job:slow >/dev/null
 $CUE run job:slow --param n=1 >/dev/null
 sleep 1
-kill $DPID; sleep 0.5
+stop_daemon
 $CUE daemon > $E/daemon2.out 2>&1 &
 DPID=$!
 wait_for 5 "$CUE jobs >/dev/null 2>&1"
@@ -186,6 +213,32 @@ $CUE resume job:sneak >/dev/null
 $CUE run job:sneak --param n=1 >/dev/null
 wait_for 10 "[ -s $E/w/sneak.out ]"
 want "a run cannot use the control socket" "grep -qi 'inside a run\|forbidden' $E/w/sneak.out"
+
+# Cancel twice: the second cancel comes while the shim cleans up after the first. The run
+# ends canceled by its exit record, not shim_lost, and its item is ready again.
+cat > $E/c/jobs/cx.yaml <<EOF
+version: 1
+harness: exec
+command: [/bin/sh, -c, "cue report probe; sleep 300"]
+cwd: $E/w
+params: { n: { required: true } }
+item_id: "cx:{n}"
+EOF
+wait_for 5 "$CUE jobs 2>/dev/null | grep -q '^cx '"
+$CUE resume job:cx >/dev/null
+$CUE run job:cx --param n=1 >/dev/null
+wait_for 10 "$CUE runs job:cx --status running --json | grep -q '\"running\"'"
+CX=$($CUE runs job:cx --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
+# The pause keeps the ready item from a new run before the checks.
+$CUE pause job:cx >/dev/null
+sleep 0.5
+$CUE cancel run:$CX >/dev/null; sleep 0.2; $CUE cancel run:$CX >/dev/null 2>&1
+wait_for 15 "$CUE runs job:cx --json | grep -q '\"canceled\"'" || bad "the twice-canceled run ends"
+cxr() { $CUE runs job:cx --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["reason"])'; }
+want "a second cancel keeps the exit record (reason $(cxr))" '[ "$(cxr)" = canceled ]'
+cxi() { $CUE items job:cx --json | python3 -c 'import json,sys; i=json.load(sys.stdin)[0]; print(i["status"], i["requeues"])'; }
+want "the item of a canceled run is ready, requeued once ($(cxi))" '[ "$(cxi)" = "ready 1" ]'
+$CUE rm job:cx --yes >/dev/null
 
 # cue rm: refuses without a confirmation, then cancels the run, dismisses the items,
 # deletes the file, and the job is gone from the list and the inbox.
@@ -247,7 +300,7 @@ qjob qa high 50; qjob qb normal 3; qjob qc low 50
 printf '%s' '{"id":"a1","key":"a1"},{"id":"a2","key":"a2"}' > $E/w/q.qa
 printf '%s' '{"id":"b1","key":"b1"},{"id":"b2","key":"b2"},{"id":"b3","key":"b3"},{"id":"b4","key":"b4"},{"id":"b5","key":"b5"}' > $E/w/q.qb
 printf '%s' '{"id":"c1","key":"c1"}' > $E/w/q.qc
-kill $DPID; sleep 0.5
+stop_daemon
 $CUE daemon > $E/daemon-q.out 2>&1 &
 DPID=$!
 wait_for 5 "$CUE jobs >/dev/null 2>&1"
@@ -324,7 +377,7 @@ item_id: "cc2:{n}"
 cwd: $E/w
 policy: { commands: ["ls"] }
 EOF
-kill $DPID; sleep 0.5
+stop_daemon
 $CUE daemon > $E/daemon3.out 2>&1 &
 DPID=$!
 wait_for 5 "$CUE jobs >/dev/null 2>&1"
@@ -375,7 +428,7 @@ $CUE resume job:p2 >/dev/null
 $CUE run job:p2 >/dev/null 2>&1
 want "a protocol 2 item starts as preparing" "wait_for 10 \"$CUE items job:p2 2>/dev/null | grep -q preparing\""
 wait_for 5 "[ -f $E/w/prepares ]"
-kill $DPID; sleep 0.5
+stop_daemon
 $CUE daemon > $E/daemon-p2.out 2>&1 &
 DPID=$!
 wait_for 5 "$CUE jobs >/dev/null 2>&1"
@@ -444,7 +497,7 @@ stages:
     approve: merge
     then: []
 EOF
-want "cue install writes the lifecycle and reloads" "$CUE install lifecycle:x --from $E/src | grep -q '^reloaded: 1 jobs, 1 lifecycle'"
+want "cue install writes the lifecycle and reloads" "$CUE install lifecycle:x --from $E/src --yes | grep -q '^reloaded: 1 jobs, 1 lifecycle'"
 want "the installed lifecycle file exists" "[ -f $E/c/jobs/x.lifecycle.yaml ] && [ -f $E/c/jobs/xj.yaml ]"
 want "the installed job loads" "wait_for 15 \"$CUE jobs 2>/dev/null | grep -q ' xj '\""
 want "a new lifecycle job starts paused" "$CUE pause lifecycle:x | grep -q '^1 already paused'"
@@ -468,7 +521,7 @@ EOF
 done
 want "a lifecycle model reaches its job" "wait_for 15 \"$CUE show job:xj | grep -q 'model .*from lifecycle:x'\""
 want "cue show lifecycle: has the model" "$CUE show lifecycle:x | grep -q '^model    opus'"
-want "a reinstall from the install folder keeps the model" "$CUE install lifecycle:x --from $E/src | grep -q '^reloaded: 1 jobs, 1 lifecycle' && grep -q '^model: opus' $E/c/jobs/x.lifecycle.yaml"
+want "a reinstall from the install folder keeps the model" "$CUE install lifecycle:x --from $E/src --yes | grep -q '^reloaded: 1 jobs, 1 lifecycle' && grep -q '^model: opus' $E/c/jobs/x.lifecycle.yaml"
 want "the model stays on the job after the reinstall" "wait_for 15 \"$CUE show job:xj | grep -q 'opus .*from lifecycle:x'\""
 want "cue remove lifecycle: --yes deletes the file" "$CUE remove lifecycle:x --yes | grep -q '^Removed lifecycle:x: file deleted, 1 jobs stay\.'"
 want "the lifecycle file is gone after remove" "[ ! -f $E/c/jobs/x.lifecycle.yaml ]"

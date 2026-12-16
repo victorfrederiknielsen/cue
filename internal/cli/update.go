@@ -199,8 +199,9 @@ func cmdUpdate(c *client.Client, o *out, args []string) error {
 			return stop("lifecycle:%s: %v", lc.Name, err)
 		}
 		fmt.Printf("install lifecycle:%s\n", lc.Name)
+		// cue update is the confirm: it installs the commit that the user asked for.
 		if err := updateRun(tmp, updateBin(), "install", "lifecycle:"+lc.Name,
-			"--from", filepath.Join(tmp, rel), "--record-from", rec); err != nil {
+			"--from", filepath.Join(tmp, rel), "--record-from", rec, "--yes"); err != nil {
 			return stop("cue install lifecycle:%s failed: %v", lc.Name, err)
 		}
 		installed[lc.Name] = true

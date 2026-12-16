@@ -42,8 +42,8 @@ func TestJobTypesFailTsc(t *testing.T) {
 
 // The kit version in Go and in TypeScript agree, and kit 5 gates still run.
 func TestVersionMatchesTheTypeScriptKit(t *testing.T) {
-	if Version != 12 || MinVersion != 4 {
-		t.Fatalf("Version %d, MinVersion %d; want 12 and 4", Version, MinVersion)
+	if Version != 13 || MinVersion != 4 {
+		t.Fatalf("Version %d, MinVersion %d; want 13 and 4", Version, MinVersion)
 	}
 	src := string(Files()["gate.ts"])
 	m := regexp.MustCompile(`(?m)^export const KIT = (\d+);`).FindStringSubmatch(src)

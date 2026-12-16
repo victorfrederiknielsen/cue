@@ -38,7 +38,7 @@ func routeDaemon(t *testing.T) (*Daemon, http.Handler) {
 
 func repoBody(t *testing.T, repo any) []byte {
 	t.Helper()
-	m := map[string]any{"ref": "refs/heads/main"}
+	m := map[string]any{"ref": "refs/heads/main", "after": bodySeq.Add(1)}
 	if repo != nil {
 		m["repository"] = repo
 	}

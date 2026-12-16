@@ -144,7 +144,7 @@ func (s *Store) RunContext(ctx context.Context, id string) (Run, error) {
 		r.NeedsYou = s.runNeedsYou(ctx, id)
 		s.runProgress(ctx, &r)
 	}
-	return r, err
+	return r, notFound(err, "run", id)
 }
 
 func (s *Store) runNeedsYou(ctx context.Context, id string) bool {
@@ -432,4 +432,18 @@ func Clean(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// Line is Clean for a text on one line: it turns each line break, carriage return, and
+// tab into a space, and removes the other control characters.
+func Line(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t' || r == '\r':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, s)
 }

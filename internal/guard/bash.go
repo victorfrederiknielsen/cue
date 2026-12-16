@@ -20,11 +20,78 @@ var notWriteFlags = map[string]map[string]bool{
 	"grep": {"-o": true, "-O": true},
 }
 
-// Flags that an egress command may never take: they read local files, write files, or
-// send the request somewhere else.
+// Flags that an egress command may never take: they read local files, write files, run a
+// program (-e of rsync and wget, --receive-pack of git, -S of scp), or send the request
+// somewhere else (--url, --proxy). An egress command of a program with a flag table
+// (egressTables) takes only the flags of its table.
 var egressRefusedFlags = map[string]bool{"-K": true, "--config": true, "--unix-socket": true, "--abstract-unix-socket": true,
 	"-T": true, "--upload-file": true, "-o": true, "--output": true, "-x": true, "--proxy": true, "--connect-to": true,
-	"--resolve": true, "--data-binary": true, "--data-urlencode": true, "-F": true, "--form": true, "--hostname": true}
+	"--resolve": true, "--data-binary": true, "--data-urlencode": true, "-F": true, "--form": true, "--hostname": true,
+	"-e": true, "--rsh": true, "--rsync-path": true, "--receive-pack": true, "--upload-pack": true, "--exec": true,
+	"--execute": true, "-S": true, "-i": true, "--url": true, "--next": true, "-:": true}
+
+// egressFlagRefused reports whether an egress command may not take a flag: a flag of
+// egressRefusedFlags, or a long flag of 4 or more characters that starts one of them. GNU
+// programs read a unique start of a long flag as the flag (--rsync-p is --rsync-path).
+func egressFlagRefused(flag string) bool {
+	if egressRefusedFlags[flag] {
+		return true
+	}
+	return longPrefixOf(flag, egressRefusedFlags)
+}
+
+// longPrefixOf reports whether a long flag of 4 or more characters starts a long flag of set.
+func longPrefixOf(flag string, set map[string]bool) bool {
+	if !strings.HasPrefix(flag, "--") || len(flag) < 4 {
+		return false
+	}
+	for f := range set {
+		if strings.HasPrefix(f, "--") && strings.HasPrefix(f, flag) {
+			return true
+		}
+	}
+	return false
+}
+
+// writeTarget finds the file that a flag word writes, in every form: -o file, -ofile,
+// -o=file, a group of short flags that holds o (-uo file, -uofile), --output file, --output=file,
+// and a unique start of a long write flag (--out=file). next is true when the file is the
+// next word. ok is false when the word writes no file for this command.
+func writeTarget(bin, a string, args []string, i int) (target string, next, ok bool) {
+	nextWord := func() (string, bool, bool) {
+		if i+1 < len(args) {
+			return args[i+1], true, true
+		}
+		return "", false, true
+	}
+	if strings.HasPrefix(a, "--") {
+		name, val, hasVal := strings.Cut(a, "=")
+		if !writeFlags[name] && !longPrefixOf(name, writeFlags) {
+			return "", false, false
+		}
+		if hasVal {
+			return val, false, true
+		}
+		return nextWord()
+	}
+	// In a group of short flags, the first flag that takes a value takes the rest of the word,
+	// or the next word when it is the last letter. The guard does not know which letters take
+	// a value, so it reads the first write letter after letters only as that flag.
+	letters := a[1:]
+	for k := 0; k < len(letters); k++ {
+		c := letters[k]
+		if f := "-" + string(c); writeFlags[f] && !notWriteFlags[bin][f] {
+			if k == len(letters)-1 {
+				return nextWord()
+			}
+			return strings.TrimPrefix(letters[k+1:], "="), false, true
+		}
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+			return "", false, false
+		}
+	}
+	return "", false, false
+}
 
 func decideBash(cmd string, ctx *Context) Decision {
 	if strings.TrimSpace(cmd) == "" {
@@ -60,7 +127,7 @@ func decideBash(cmd string, ctx *Context) Decision {
 		if bin == "cue" || bin == "cue-exec" {
 			return deny("bash", "cue commands other than cue report are refused")
 		}
-		if safeBuiltins[w[0]] {
+		if safeBuiltins[w[0]] && (w[0] != "date" || dateArgsSafe(w[1:])) {
 			continue
 		}
 		if job.IsRefusedCommand(w[0]) || job.IsRefusedCommand(bin) {
@@ -126,12 +193,17 @@ func decideBash(cmd string, ctx *Context) Decision {
 				return deny("bash", "%s", r)
 			}
 		}
-		// git ends its options at "--" in every subcommand; other commands keep the strict reading.
-		if d := checkArgs(bin, rest, ctx, rule != nil, w[0] == "gh", bin == "git" && rule == nil); !d.Allow {
+		if t, _ := egressTable(w); rule != nil && t != nil {
+			// curl, wget, git push, and gh api take only the flags of their table.
+			if d := checkEgressTable(w, len(strings.Fields(matched)), ctx); !d.Allow {
+				return d
+			}
+		} else if d := checkArgs(bin, rest, ctx, rule != nil, w[0] == "gh", bin == "git" && rule == nil); !d.Allow {
+			// git ends its options at "--" in every subcommand; other commands keep the strict reading.
 			return d
 		}
 		if w[0] == "gh" {
-			if d := checkRepo(w, ctx); !d.Allow {
+			if d := checkRepo(w, len(strings.Fields(matched)), ctx); !d.Allow {
 				return d
 			}
 		}
@@ -158,6 +230,29 @@ func decideBash(cmd string, ctx *Context) Decision {
 	d := allow("commands")
 	d.Probe = probe
 	return d
+}
+
+// dateArgsSafe reports whether date reads no file with these arguments: each one is a
+// +format, a flag that sets the output format or UTC, or a date to print (-d and --date on
+// Linux, -j and -v on macOS). Other flags are not safe, such as -f (a file of dates on
+// Linux) and -r (the time of a file): date then needs an entry in policy.commands, and its
+// arguments get the path checks.
+func dateArgsSafe(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case strings.HasPrefix(a, "+"):
+		case a == "-u" || a == "--utc" || a == "--universal" || a == "-R" || a == "--rfc-email" || a == "-j" || a == "-n":
+		case a == "-I" || a == "--iso-8601" || strings.HasPrefix(a, "--iso-8601=") || strings.HasPrefix(a, "--rfc-3339="):
+		case len(a) > 2 && strings.HasPrefix(a, "-I") && strings.Trim(a[2:], "abcdefghijklmnopqrstuvwxyz") == "":
+		case len(a) > 2 && strings.HasPrefix(a, "-v"), strings.HasPrefix(a, "--date="):
+		case (a == "-d" || a == "--date") && i+1 < len(args):
+			i++
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // gitGrepPager returns a refusal when the arguments of git grep hold -O or
@@ -271,21 +366,24 @@ func checkArgs(bin string, args []string, ctx *Context, egress, gh, endOpts bool
 			operands = true
 			continue
 		}
-		if strings.HasPrefix(a, "-") && !operands {
+		if strings.HasPrefix(a, "-") && a != "-" && !operands {
 			if k, v, ok := strings.Cut(a, "="); ok {
 				flag, val = k, v
 			}
-			if egress && egressRefusedFlags[flag] {
-				return deny("egress", "flag %s is refused on an egress command", flag)
+			if egress {
+				if !strings.HasPrefix(a, "--") && len(a) > 2 && !(gh && strings.HasPrefix(a, "-R")) {
+					return deny("egress", "short flags with more letters or an attached value are refused on an egress command (%s); write each flag and its value as separate words", a)
+				}
+				if egressFlagRefused(flag) {
+					return deny("egress", "flag %s is refused on an egress command", flag)
+				}
 			}
-			if writeFlags[flag] && !notWriteFlags[bin][flag] {
-				target := val
-				if target == "" && i+1 < len(args) {
-					target = args[i+1]
+			if target, next, ok := writeTarget(bin, a, args, i); ok {
+				if next {
 					i++
 				}
 				if d := decidePath(target, ctx.Policy.Write, "write", ctx, false); !d.Allow {
-					return deny("bash", "%s %s: %s", flag, target, d.Reason)
+					return deny("bash", "%s %s: %s", a, target, d.Reason)
 				}
 				continue
 			}
@@ -300,10 +398,10 @@ func checkArgs(bin string, args []string, ctx *Context, egress, gh, endOpts bool
 			}
 			a = a[1:]
 		}
+		if egress && !gh && looksLikeURL(a) {
+			return deny("egress", "an egress command may not take another URL: %s", a)
+		}
 		if urlRe.MatchString(a) {
-			if egress && !gh {
-				return deny("egress", "an egress command may not take another URL: %s", a)
-			}
 			continue
 		}
 		if pathLike(a, ctx) {
@@ -327,9 +425,10 @@ func pathLike(a string, ctx *Context) bool {
 	if strings.HasPrefix(a, "/") || strings.HasPrefix(a, "./") || strings.HasPrefix(a, "../") || strings.HasPrefix(a, "~/") || a == "." || a == ".." || a == "~" {
 		return true
 	}
-	base := filepath.Base(a)
+	base, fa := foldPath(filepath.Base(a)), foldPath(a)
 	for _, n := range sensitiveNames {
-		if base == n || strings.HasPrefix(base, n+".") || strings.Contains(a, n+"/") {
+		n = foldPath(n)
+		if base == n || strings.HasPrefix(base, n+".") || strings.Contains(fa, n+"/") {
 			return true
 		}
 	}
@@ -342,45 +441,67 @@ func pathLike(a string, ctx *Context) bool {
 	return false
 }
 
-var (
-	ghURL      = regexp.MustCompile(`(?i)https?://(?:www\.)?github\.com/([\w.-]+/[\w.-]+)`)
-	apiRepo    = regexp.MustCompile(`(?:^|/)repos/([\w.-]+/[\w.-]+)`)
-	repoShaped = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
-)
+var repoShaped = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 
 // checkRepo finds every repository that a gh call names, in any form, and requires each
 // one to match an entry of policy.repos (job.RepoMatch). An owner/* entry matches every
-// valid name of the owner; a name such as owner/.. or owner/* matches nothing.
-func checkRepo(w []string, ctx *Context) Decision {
+// valid name of the owner; a name such as owner/.. or owner/* matches nothing. prefixLen is
+// the number of words of the matched rule.
+//
+// gh api takes one endpoint, which must start with repos/<owner>/<name>. Another gh command
+// names its repository with --repo or -R, a github.com URL, or an owner/name operand. A
+// --repo after a flag that can take a value is refused, because gh can read it as that
+// value. A URL that the github.com pattern does not explain in full is refused. A URL inside
+// other text, such as a body, names no repository.
+func checkRepo(w []string, prefixLen int, ctx *Context) Decision {
 	repos := ctx.Policy.Repos
-	if len(w) > 2 && w[1] == "api" && (w[2] == "graphql" || strings.HasPrefix(w[2], "graphql")) {
-		return deny("repos", "gh api graphql is refused: it can reach any repository")
+	for _, a := range w {
+		if a == "--hostname" || strings.HasPrefix(a, "--hostname=") {
+			return deny("repos", "--hostname is refused")
+		}
+	}
+	if len(w) > 1 && w[1] == "api" {
+		r, why := ghAPIRepo(w, prefixLen)
+		if why != "" {
+			return deny("repos", "%s", why)
+		}
+		if !repoAllowed(r, repos) {
+			return deny("repos", "repo %s is not in policy.repos", r)
+		}
+		return allow("repos")
 	}
 	var found []string
 	for i := 1; i < len(w); i++ {
 		a := w[i]
-		switch {
-		case a == "--hostname" || strings.HasPrefix(a, "--hostname="):
-			return deny("repos", "--hostname is refused")
-		case a == "-R" || a == "--repo":
-			if i+1 < len(w) {
-				found = append(found, w[i+1])
-				i++
+		if a == "--" {
+			return deny("repos", "gh calls may not hold --")
+		}
+		if r, n := ghRepoFlag(w, i); n > 0 {
+			if p := w[i-1]; strings.HasPrefix(p, "-") && len(p) > 1 && !strings.Contains(p, "=") && !ghBoolFlags[p] {
+				return deny("repos", "%s follows %s, which can take it as its value; put --repo before the other flags", a, p)
 			}
-			continue
-		case strings.HasPrefix(a, "--repo="):
-			found = append(found, strings.TrimPrefix(a, "--repo="))
-			continue
-		case strings.HasPrefix(a, "-R"):
-			found = append(found, strings.TrimPrefix(strings.TrimPrefix(a, "-R"), "="))
+			found = append(found, r)
+			i += n - 1
 			continue
 		}
-		for _, m := range ghURL.FindAllStringSubmatch(a, -1) {
-			found = append(found, m[1])
+		if !strings.HasPrefix(a, "--") && strings.HasPrefix(a, "-") && len(a) > 2 && strings.Contains(a[2:], "R") {
+			return deny("repos", "%s can hold -R in a group of short flags; write -R <repo> as separate words", a)
 		}
-		if m := apiRepo.FindStringSubmatch(a); m != nil {
-			found = append(found, m[1])
-		} else if repoShaped.MatchString(a) && !strings.HasPrefix(a, ".") {
+		if strings.HasPrefix(a, "-") {
+			_, v, ok := strings.Cut(a, "=")
+			if !ok {
+				continue
+			}
+			a = v
+		}
+		switch {
+		case urlRe.MatchString(a) || hostPath.MatchString(a):
+			r, ok := githubRepo(a)
+			if !ok {
+				return deny("repos", "%s is not a github.com URL of a repository", a)
+			}
+			found = append(found, r)
+		case repoShaped.MatchString(a) && !strings.HasPrefix(a, "."):
 			if _, err := os.Lstat(filepath.Join(ctx.Cwd, a)); err != nil {
 				found = append(found, a)
 			}
@@ -390,15 +511,8 @@ func checkRepo(w []string, ctx *Context) Decision {
 		return deny("repos", "gh calls need an explicit --repo or a full GitHub URL")
 	}
 	for _, r := range found {
-		r = strings.TrimSuffix(strings.TrimSuffix(r, "/"), ".git")
-		ok := false
-		for _, allowed := range repos {
-			if job.RepoMatch(allowed, r) {
-				ok = true
-			}
-		}
-		if !ok {
-			return deny("repos", "repo %s is not in policy.repos", r)
+		if !repoAllowed(r, repos) {
+			return deny("repos", "repo %s is not in policy.repos", strings.TrimSuffix(strings.TrimSuffix(r, "/"), ".git"))
 		}
 	}
 	return allow("repos")
@@ -459,16 +573,85 @@ func skillAllowed(s string, skills []string) bool {
 	return false
 }
 
-// searchSensitive reports whether a Grep or Glob pattern targets sensitive files.
+// searchSensitive returns the first Grep or Glob pattern that targets sensitive files: a
+// pattern that holds a sensitive name, or that has a part between slashes that matches one
+// as a glob (.e*, .e[n]v, ?env). A part of wildcards only (*, **) selects no name, and is
+// the same as no pattern. Letter case does not count.
 func searchSensitive(patterns ...string) string {
 	for _, p := range patterns {
+		fp := foldPath(p)
 		for _, n := range sensitiveNames {
-			if strings.Contains(p, n) {
+			if strings.Contains(fp, foldPath(n)) {
 				return p
+			}
+		}
+		for _, part := range strings.Split(filepath.ToSlash(p), "/") {
+			if strings.Trim(part, "*?") == "" {
+				continue
+			}
+			re, err := regexp.Compile("(?i)^" + searchGlobRegexp(part) + "$")
+			for _, n := range sensitiveNames {
+				if err != nil || re.MatchString(n) || re.MatchString(n+".local") {
+					return p
+				}
 			}
 		}
 	}
 	return ""
+}
+
+// searchGlobRegexp converts one part of a search glob to a regular expression: * and ?,
+// [...] and [!...], {a,b}, and \ escapes.
+func searchGlobRegexp(part string) string {
+	var b strings.Builder
+	depth := 0
+	rs := []rune(part)
+	for i := 0; i < len(rs); i++ {
+		switch c := rs[i]; {
+		case c == '\\' && i+1 < len(rs):
+			i++
+			b.WriteString(regexp.QuoteMeta(string(rs[i])))
+		case c == '*':
+			b.WriteString(".*")
+		case c == '?':
+			b.WriteString(".")
+		case c == '[':
+			j := i + 1
+			if j < len(rs) && (rs[j] == '!' || rs[j] == '^') {
+				j++
+			}
+			if j < len(rs) && rs[j] == ']' {
+				j++
+			}
+			for j < len(rs) && rs[j] != ']' {
+				j++
+			}
+			if j >= len(rs) {
+				b.WriteString(`\[`)
+				continue
+			}
+			class := string(rs[i+1 : j])
+			if strings.HasPrefix(class, "!") {
+				class = "^" + class[1:]
+			}
+			b.WriteString("[" + strings.ReplaceAll(class, `\`, `\\`) + "]")
+			i = j
+		case c == '{':
+			depth++
+			b.WriteString("(?:")
+		case c == '}' && depth > 0:
+			depth--
+			b.WriteString(")")
+		case c == ',' && depth > 0:
+			b.WriteString("|")
+		default:
+			b.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	for ; depth > 0; depth-- {
+		b.WriteString(")")
+	}
+	return b.String()
 }
 
 // AlwaysDeniedWrites are never writable by a run: files that make other programs run

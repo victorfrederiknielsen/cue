@@ -56,6 +56,20 @@ func TestGateInit(t *testing.T) {
 	}
 }
 
+// A gate path that is a folder is an error, and init writes nothing.
+func TestGateInitRefusesAFolder(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "x.ts")
+	os.Mkdir(file, 0o755)
+	wrote, err := gateInit(file, false)
+	if err == nil || !strings.Contains(err.Error(), "is not a regular file") || len(wrote) != 0 {
+		t.Fatalf("wrote %v, err %v", wrote, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".cue")); !os.IsNotExist(err) {
+		t.Fatal("init wrote the kit")
+	}
+}
+
 // A .cue/ folder of kit 8 has no github.ts and no entry for it in kit.sum. cue gate init writes
 // the file and reports no hand edit.
 func TestGateInitOnAnOldKitFolder(t *testing.T) {

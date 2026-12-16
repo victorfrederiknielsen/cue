@@ -75,3 +75,31 @@ func TestSandboxDenyWritesMatchAlwaysDeniedWrites(t *testing.T) {
 		t.Errorf("the default config folder appears %d times", n)
 	}
 }
+
+// policy.write_instructions takes only the names of InstructionFiles, and each name takes
+// its globs out of NeverWritable. AlwaysDeniedWrites stays whole.
+func TestWriteInstructions(t *testing.T) {
+	j := &Job{Policy: Policy{WriteInstructions: []string{"AGENTS.md", "README.md", ".claude/skills"}}}
+	p := strings.Join(ValidatePolicy(j), "\n")
+	if strings.Contains(p, `"AGENTS.md"`) || !strings.Contains(p, `policy.write_instructions "README.md"`) ||
+		!strings.Contains(p, `policy.write_instructions ".claude/skills"`) {
+		t.Errorf("problems:\n%s", p)
+	}
+	all := NeverWritable(Policy{})
+	for _, g := range []string{"**/CLAUDE.md", "**/CLAUDE.local.md", "**/AGENTS.md", "**/.claude", "**/.claude/**", "**/.cue/**"} {
+		if !slices.Contains(all, g) {
+			t.Errorf("NeverWritable has no %s", g)
+		}
+	}
+	open := NeverWritable(Policy{WriteInstructions: []string{"AGENTS.md", ".claude"}})
+	for _, g := range []string{"**/AGENTS.md", "**/.claude", "**/.claude/**"} {
+		if slices.Contains(open, g) {
+			t.Errorf("NeverWritable with the opt-in has %s", g)
+		}
+	}
+	for _, g := range AlwaysDeniedWrites {
+		if !slices.Contains(open, g) {
+			t.Errorf("NeverWritable with the opt-in has no %s", g)
+		}
+	}
+}

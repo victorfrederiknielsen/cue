@@ -3,6 +3,7 @@ package job
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -150,6 +151,10 @@ type Policy struct {
 	// verify TLS certificates through it. It weakens network isolation: trustd can reach
 	// hosts outside Hosts.
 	SystemTLS bool `yaml:"system_tls" json:"system_tls,omitempty"`
+	// WriteInstructions names the InstructionFiles (CLAUDE.md, CLAUDE.local.md, AGENTS.md,
+	// .claude) that a run may write where policy.write or an item out folder allows it. Empty
+	// means none.
+	WriteInstructions []string `yaml:"write_instructions" json:"write_instructions,omitempty"`
 	// Spike lets a run execute one script, out/spikes/<n>/run.sh, that the model wrote in
 	// the item's out folder. Nil means no spikes.
 	Spike *SpikeRule `yaml:"spike" json:"spike,omitempty"`
@@ -276,14 +281,21 @@ func ValidName(name string) bool {
 	return validJobName.MatchString(name) && !strings.Contains(name, "..")
 }
 
-// ParseDuration accepts Go durations plus a "d" suffix for days.
+// ValidDollars reports whether v can be an amount of dollars: a finite number, 0 or more.
+func ValidDollars(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 }
+
+// days is a whole number of days, such as 7d.
+var days = regexp.MustCompile(`^[0-9]{1,5}d$`)
+
+// ParseDuration accepts Go durations plus a whole number of days with a "d" suffix, such as
+// 7d. It refuses "5dd" and "1.5d".
 func ParseDuration(s string) (time.Duration, error) {
 	s = strings.TrimSpace(s)
 	if strings.HasSuffix(s, "d") {
-		var n int
-		if _, err := fmt.Sscanf(s, "%dd", &n); err != nil {
-			return 0, fmt.Errorf("duration %q: %w", s, err)
+		if !days.MatchString(s) {
+			return 0, fmt.Errorf("duration %q: give whole days, such as 7d, or a duration such as 36h", s)
 		}
+		n, _ := strconv.Atoi(strings.TrimSuffix(s, "d"))
 		return time.Duration(n) * 24 * time.Hour, nil
 	}
 	return time.ParseDuration(s)
@@ -482,6 +494,9 @@ func (j *Job) Validate() []string {
 	if j.Harness == "exec" && len(j.Command) == 0 {
 		p = append(p, "harness exec needs command")
 	}
+	if len(j.Command) > 0 && strings.TrimSpace(j.Command[0]) == "" {
+		p = append(p, "command[0] must name a program")
+	}
 	switch j.Harness {
 	case "claude-code", "exec":
 	default:
@@ -508,11 +523,11 @@ func (j *Job) Validate() []string {
 	p = append(p, j.validateWebhook()...)
 	p = append(p, j.validateMCPServers()...)
 	p = append(p, j.validatePlugins()...)
-	if j.Trigger.Every != 0 && j.Trigger.Every.D() < 30*time.Second {
-		p = append(p, "trigger.every must be at least 30s")
+	if j.Trigger.Every != 0 && j.Trigger.Every.D() < MinEvery {
+		p = append(p, fmt.Sprintf("trigger.every must be at least %s", MinEvery))
 	}
 	if j.Trigger.Cron != "" {
-		if _, err := ParseCron(j.Trigger.Cron); err != nil {
+		if err := CheckCron(j.Trigger.Cron); err != nil {
 			p = append(p, "trigger.cron: "+err.Error())
 		}
 	}
@@ -528,7 +543,7 @@ func (j *Job) Validate() []string {
 	}
 	for name, pr := range j.Params {
 		if pr.Pattern != "" {
-			if _, err := regexp.Compile(pr.Pattern); err != nil {
+			if _, err := ParamPattern(pr.Pattern); err != nil {
 				p = append(p, fmt.Sprintf("params.%s.pattern: %v", name, err))
 			}
 		}
@@ -546,6 +561,31 @@ func (j *Job) Validate() []string {
 	}
 	if j.Limit.MaxRuns < 0 {
 		p = append(p, "limit.max_runs must be at least 1")
+	}
+	for _, n := range []struct {
+		key string
+		v   int
+	}{{"max_items", j.Limit.MaxItems}, {"max_attempts", j.Limit.MaxAttempts}, {"max_requeues", j.Limit.MaxRequeues}} {
+		if n.v < 0 {
+			p = append(p, fmt.Sprintf("limit.%s must be at least 1", n.key))
+		}
+	}
+	for _, c := range []struct {
+		key string
+		v   float64
+	}{{"max_cost", j.Limit.MaxCost}, {"daily_cost", j.Limit.DailyCost}} {
+		if !ValidDollars(c.v) {
+			p = append(p, fmt.Sprintf("limit.%s must be a number of dollars, 0 or more", c.key))
+		}
+	}
+	durs := map[string]Duration{"limit.timeout": j.Limit.Timeout, "limit.waiting_ttl": j.Limit.WaitingTTL}
+	if j.Gate != nil {
+		durs["gate.timeout"], durs["gate.hook_timeout"] = j.Gate.Timeout, j.Gate.HookTimeout
+	}
+	for key, d := range durs {
+		if d < 0 {
+			p = append(p, key+" must be more than 0")
+		}
 	}
 	if n := j.Limit.Revisions(); n < 0 || n > MaxMaxRevisions {
 		p = append(p, fmt.Sprintf("limit.max_revisions must be from 0 to %d, not %d", MaxMaxRevisions, n))
@@ -606,7 +646,32 @@ func Render(s string, vars map[string]string, params map[string]string) (string,
 	return out, nil
 }
 
-// CheckParams checks given params against the job's param rules.
+// ParamPattern compiles a param pattern so that it must match the whole value: the
+// pattern p matches as ^(?:p)$. A pattern that has its own anchors matches the same values.
+func ParamPattern(p string) (*regexp.Regexp, error) {
+	if _, err := regexp.Compile(p); err != nil {
+		return nil, err
+	}
+	return regexp.Compile(`^(?:` + p + `)$`)
+}
+
+// paramValueProblem says why v cannot be a param value: it is not valid UTF-8, or it holds
+// a control character (Unicode class Cc, or a line or paragraph separator). It returns ""
+// for a good value.
+func paramValueProblem(v string) string {
+	if !utf8.ValidString(v) {
+		return "is not valid UTF-8"
+	}
+	for _, r := range v {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return fmt.Sprintf("has the control character %U", r)
+		}
+	}
+	return ""
+}
+
+// CheckParams checks given params against the job's param rules. Every value must be
+// valid UTF-8 with no control character, and a pattern must match the whole value.
 func (j *Job) CheckParams(given map[string]string) error {
 	for name, pr := range j.Params {
 		v, ok := given[name]
@@ -616,7 +681,17 @@ func (j *Job) CheckParams(given map[string]string) error {
 			}
 			continue
 		}
-		if pr.Pattern != "" && !regexp.MustCompile(pr.Pattern).MatchString(v) {
+		if why := paramValueProblem(v); why != "" {
+			return fmt.Errorf("param %s %s", name, why)
+		}
+		if pr.Pattern == "" {
+			continue
+		}
+		re, err := ParamPattern(pr.Pattern)
+		if err != nil {
+			return fmt.Errorf("params.%s.pattern: %v", name, err)
+		}
+		if !re.MatchString(v) {
 			return fmt.Errorf("param %s does not match %s", name, pr.Pattern)
 		}
 	}
@@ -773,6 +848,9 @@ func (g *Gate) validate() []string {
 	case n > 1:
 		p = append(p, "gate takes one of file, command, and model")
 	}
+	if len(g.Command) > 0 && strings.TrimSpace(g.Command[0]) == "" {
+		p = append(p, "gate.command[0] must name a program")
+	}
 	if g.File != "" && !strings.HasSuffix(g.File, ".ts") {
 		p = append(p, "gate.file must be a .ts file written with the cue gate kit")
 	}
@@ -796,7 +874,28 @@ func (g *Gate) validate() []string {
 			p = append(p, fmt.Sprintf("gate.env: %q is not an environment variable name", e))
 		}
 	}
+	for _, t := range g.Tools {
+		if !isGateTool(t) {
+			p = append(p, fmt.Sprintf("gate.tools: %q is not a read-only tool; a model gate takes %s", t, strings.Join(GateTools, ", ")))
+		}
+	}
+	if len(g.Tools) > 0 && g.Model == "" {
+		p = append(p, "gate.tools is for a model gate")
+	}
 	return p
+}
+
+// GateTools are the Claude Code tools that a model gate can use. Each one reads files and
+// changes nothing.
+var GateTools = []string{"Read", "Grep", "Glob"}
+
+func isGateTool(t string) bool {
+	for _, g := range GateTools {
+		if t == g {
+			return true
+		}
+	}
+	return false
 }
 
 // varStrings turns the vars block into template strings, and lists the vars that are not

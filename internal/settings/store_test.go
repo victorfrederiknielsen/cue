@@ -394,3 +394,46 @@ func TestSaveUnknownRow(t *testing.T) {
 		t.Error("a widening row was saved")
 	}
 }
+
+// An undo puts the file back byte for byte: a cleared key returns to its line, with its
+// comment.
+func TestUndoPutsTheFileBack(t *testing.T) {
+	f := newFixture(t)
+	clear := f.globalChange("max_runs", "6")
+	clear.Clear = true
+	res, err := f.s.Save(clear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(f.read(f.cfg), "max_runs") || res.Undo == nil {
+		t.Fatalf("the clear did not clear, or has no undo:\n%s", f.read(f.cfg))
+	}
+	if _, err := f.s.Save(*res.Undo); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.read(f.cfg); got != testConfig {
+		t.Errorf("config.yaml after the undo:\n%s\nwant:\n%s", got, testConfig)
+	}
+	clearJob := f.jobChange("limit.daily_cost", "6")
+	clearJob.Clear = true
+	res, err = f.s.Save(clearJob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.Save(*res.Undo); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.read(f.jobFile("board")); got != testJob {
+		t.Errorf("the job file after the undo:\n%s\nwant:\n%s", got, testJob)
+	}
+	// A hand edit after the save makes the undo fail and changes nothing.
+	res, err = f.s.Save(f.globalChange("max_runs", "6"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := f.read(f.cfg) + "# hand edit\n"
+	f.write(f.cfg, edited)
+	if _, err := f.s.Save(*res.Undo); !errors.Is(err, ErrConflict) || f.read(f.cfg) != edited {
+		t.Errorf("an undo over a hand edit: %v", err)
+	}
+}

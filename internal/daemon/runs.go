@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -341,13 +342,8 @@ func (d *Daemon) dispatch() {
 		return
 	}
 	for _, name := range d.jobNames() {
-		j, ok := d.Job(name)
-		if ok && j.Limit.DailyCost > 0 && d.Store.CostToday(name) >= j.Limit.DailyCost {
-			if js, err := d.Store.Job(name); err == nil {
-				if _, held := js.Holds["budget"]; !held {
-					d.Store.SetHold(name, "budget", fmt.Sprintf("daily_cost $%.2f reached on %s", j.Limit.DailyCost, store.Today()))
-				}
-			}
+		if j, ok := d.Job(name); ok {
+			d.checkBudget(name, j)
 		}
 	}
 	d.slotMu.Lock()
@@ -562,16 +558,17 @@ func (d *Daemon) launch(j *job.Job, key string, mode harness.Mode, parent *store
 		return fail(err)
 	}
 	j = withPluginReads(j, plugins)
+	gateFiles := d.gateFiles(j)
 	l, err := h.Build(harness.Request{Job: j, RunID: id, Plugins: plugins, RunDir: runDir, Mode: mode, Prompt: prompt, Session: session,
 		Answers: refAnswers, Message: message, CueBin: d.CueBin, BaseEnv: d.Env, Binary: bin, MaxCost: j.Limit.MaxCost,
-		ItemDirs: itemDirs, ItemFields: fields, Context: hasContext(items, d)})
+		ItemDirs: itemDirs, ItemFields: fields, Context: hasContext(items, d), GateFiles: gateFiles})
 	if err != nil {
 		return fail(err)
 	}
 	spec := protocol.Spec{Version: 1, RunID: id, Job: j.Name, Kind: kind, Harness: j.Harness, Argv: l.Argv, Env: l.Env, Dir: l.Dir,
 		TimeoutSec: int(j.Limit.Timeout.D().Seconds()), ProbeRequired: l.ProbeRequired, ProbeTimeoutSec: 30, Guard: l.Guard,
 		Policy: j.Policy, CueBin: d.CueBin, CueHome: paths.Root(), CueConfig: paths.ConfigDir(), ItemDirs: itemDirs,
-		ContextStdin: l.ContextStdin, MaxAttempts: j.Limit.MaxAttempts, MaxRequeues: j.Limit.MaxRequeues, Unreported: j.Limit.Unreported}
+		GateFiles: gateFiles, ContextStdin: l.ContextStdin, MaxAttempts: j.Limit.MaxAttempts, MaxRequeues: j.Limit.MaxRequeues, Unreported: j.Limit.Unreported}
 	for _, it := range items {
 		spec.Items = append(spec.Items, inputItem(it, d.itemTypes(it.Job)))
 	}
@@ -621,6 +618,20 @@ func runLimits(r store.Run, j *job.Job) store.Limits {
 		return limits(j)
 	}
 	return store.Limits{MaxAttempts: 3, MaxRequeues: 5, Unreported: "ready"}
+}
+
+// runHarness returns the harness of a run: the one in its spec file, so that an edit or a
+// delete of the job does not change how the run ends. A run with no harness in its spec
+// uses the live job's harness, and with no job, claude-code.
+func (d *Daemon) runHarness(r store.Run) string {
+	var s protocol.Spec
+	if err := protocol.ReadJSON(protocol.SpecFile(paths.RunDir(r.ID)), &s); err == nil && s.Harness != "" {
+		return s.Harness
+	}
+	if j, ok := d.Job(r.Job); ok {
+		return j.Harness
+	}
+	return "claude-code"
 }
 
 // watch follows one run's journal until its shim writes the exit record or dies.
@@ -815,12 +826,7 @@ func (d *Daemon) apply(r store.Run, e protocol.Entry) error {
 
 // finish ends a run by its exit record.
 func (d *Daemon) finish(r store.Run, exit protocol.Entry, result *protocol.Entry) error {
-	j, ok := d.Job(r.Job)
-	hname := "claude-code"
-	if ok {
-		hname = j.Harness
-	}
-	h, err := harness.Get(hname)
+	h, err := harness.Get(d.runHarness(r))
 	if err != nil {
 		h = harness.Exec{}
 	}
@@ -919,13 +925,14 @@ func (d *Daemon) endRun(r store.Run, o harness.Outcome, itemOutcome string) erro
 				d.Store.SetHold(r.Job, "failures", fmt.Sprintf("%d failed runs in a row; last: %s", n, o.Reason))
 				d.notify("cue: "+r.Job+" held", fmt.Sprintf("%d failed runs in a row", n))
 			}
+		case o.Class == "job":
+			d.Store.SetHold(r.Job, "failures", o.Reason)
+			d.notify("cue: "+r.Job+" held", o.Reason)
 		case o.Class == "harness" && j != nil:
 			d.holdHarness(j.Harness, o.Reason)
 		}
 	}
-	if j != nil && j.Limit.DailyCost > 0 && d.Store.CostToday(r.Job) >= j.Limit.DailyCost {
-		d.Store.SetHold(r.Job, "budget", fmt.Sprintf("daily_cost $%.2f reached on %s", j.Limit.DailyCost, store.Today()))
-	}
+	d.checkBudget(r.Job, j)
 	nr, _ := d.Store.Run(r.ID)
 	if nr.NeedsYou {
 		d.notify("cue: "+r.Job+" needs you", "run "+r.ID+" has waiting items")
@@ -945,6 +952,27 @@ func (d *Daemon) recover() {
 		}
 		go d.watch(r.ID)
 	}
+}
+
+// gateFiles returns the gate files of every loaded job and of the run's own job, and what
+// they load (gate.ProtectedFiles), sorted. A run never writes them.
+func (d *Daemon) gateFiles(own *job.Job) []string {
+	d.mu.Lock()
+	jobs := []*job.Job{own}
+	for _, j := range d.jobs {
+		jobs = append(jobs, j)
+	}
+	d.mu.Unlock()
+	var out []string
+	for _, j := range jobs {
+		for _, f := range gate.ProtectedFiles(j) {
+			if !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // runItemDirs returns the folders of a run's items that have them (a gate with item

@@ -120,8 +120,14 @@ func TestHookWithoutGate(t *testing.T) {
 	if code != 202 || !again.Duplicate || again.Item != res.Item {
 		t.Errorf("duplicate: %d %+v", code, again)
 	}
+	// The same signed body with a new delivery ID is a replay: it gets the first answer.
+	code, replay := post(t, h, "/hooks/pr", "pull_request", "d1-replay", body, github(hookSecret, body))
+	if code != 202 || !replay.Duplicate || replay.Item != res.Item {
+		t.Errorf("replay: %d %+v", code, replay)
+	}
 	// A new delivery for the same PR finds the item: no second run.
-	code, known := post(t, h, "/hooks/pr", "pull_request", "d2", body, github(hookSecret, body))
+	next := []byte(`{"action":"opened","pull_request":{"number":12,"head":"b"},"repository":{"full_name":"o/r"}}`)
+	code, known := post(t, h, "/hooks/pr", "pull_request", "d2", next, github(hookSecret, next))
 	if code != 200 || known.Status != store.DeliveryKnown || known.Item != res.Item {
 		t.Errorf("known: %d %+v", code, known)
 	}
@@ -153,7 +159,7 @@ func TestHookWithoutGate(t *testing.T) {
 	for _, x := range ds {
 		got = append(got, x.Status)
 	}
-	want := "rejected rejected rejected filtered known duplicate accepted"
+	want := "rejected rejected rejected filtered known duplicate duplicate accepted"
 	if strings.Join(got, " ") != want {
 		t.Errorf("delivery log = %q, want %q", strings.Join(got, " "), want)
 	}

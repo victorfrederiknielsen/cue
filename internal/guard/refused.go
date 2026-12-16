@@ -19,6 +19,7 @@ var RefusedExamples = []RefusedExample{
 	{Command: "ls `pwd`", Name: "backticks"},
 	{Command: "cat <<EOF\nx\nEOF", Name: "heredocs"},
 	{Command: "cat <<< x", Name: "here-strings"},
+	{Command: "ls internal/*.go", Name: "unquoted `*`, `?`, `[`, and `{a,b}` (name each file, or quote the pattern of a grep)"},
 	{Command: "find . -name x", Name: "`find`", Needs: "find"},
 	{Command: "git -C ../other log", Name: "`git -C`"},
 	{Command: "sed -n 1,5p f", Name: "`sed`", Needs: "sed"},

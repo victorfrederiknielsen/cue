@@ -25,6 +25,15 @@ func TestGateFileFields(t *testing.T) {
 		{"command 1", "gate: {command: [g], protocol: 1}\n", ""},
 		{"nested var", "vars: {a: {b: 1}}\n", "vars.a: a var is a string"},
 		{"nested list", "vars: {a: [[1]]}\n", "vars.a: a list holds only"},
+		{"model gate read tools", "gate: {model: haiku, prompt: p, tools: [Read, Grep, Glob]}\n", ""},
+		{"model gate no tools", "gate: {model: haiku, prompt: p}\n", ""},
+		{"model gate Bash", "gate: {model: haiku, prompt: p, tools: [Read, Bash]}\n", `gate.tools: "Bash" is not a read-only tool; a model gate takes Read, Grep, Glob`},
+		{"model gate Write", "gate: {model: haiku, prompt: p, tools: [Write]}\n", `gate.tools: "Write" is not a read-only tool`},
+		{"model gate WebFetch", "gate: {model: haiku, prompt: p, tools: [WebFetch]}\n", `"WebFetch" is not a read-only tool`},
+		{"model gate MCP", "gate: {model: haiku, prompt: p, tools: [mcp__slack__read_channel]}\n", `"mcp__slack__read_channel" is not a read-only tool`},
+		{"model gate rule", "gate: {model: haiku, prompt: p, tools: [\"Read(~/.ssh/**)\"]}\n", `"Read(~/.ssh/**)" is not a read-only tool`},
+		{"model gate two in one", "gate: {model: haiku, prompt: p, tools: [\"Read,Bash\"]}\n", `"Read,Bash" is not a read-only tool`},
+		{"tools on a command gate", "gate: {command: [g], tools: [Read]}\n", "gate.tools is for a model gate"},
 	}
 	for _, c := range cases {
 		_, err := LoadFile(write(t, base+c.body))

@@ -76,6 +76,7 @@ The policy lists what a run may do. The guard denies every call that no entry al
 | `env` | the secret names that the job uses |
 | `test` | lets the run run `go test` with listed prefixes, in an item's out folder |
 | `system_tls` | opens the macOS trust service to Bash, for Go tools such as `gh`. This weakens network isolation for the job |
+| `write_instructions` | the agent instruction files that a run may write where `write` allows it: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude`. Without it, a run never writes them. `.claude/settings.json` and `.claude/settings.local.json` are never writable |
 
 Test a call against a policy before you resume a job:
 
@@ -114,7 +115,13 @@ row with its jobs under it in stage order.
 | install a lifecycle, its jobs, gates, and skills from a folder, all or none | `cue install lifecycle:<name> --from <dir>` |
 | delete the lifecycle file, and keep the jobs | `cue remove lifecycle:<name>` |
 
-Resume undoes only the pause that the lifecycle pause made. `cue install` also writes an
+Resume undoes only the pause that the lifecycle pause made. `cue install` first shows the
+plan: each file, whether it is new, the same, or changed, and what the install adds to what
+a run may do. Then it asks: type `y`, or the lifecycle name when the install widens a run.
+Pass `--yes` in a script; without a terminal and without `--yes`, it writes nothing. It
+refuses a job that another lifecycle lists, a gate or a skill that another lifecycle
+installed, a `cwd` that is the home folder, and a gate import that is not a `.ts` file in
+the source folder. `cue install` also writes an
 install record, `~/.config/cue/installs/<name>.yaml`, so that the Settings screen can edit
 the source files and `cue update` can install the lifecycle again.
 
@@ -174,7 +181,10 @@ model.
 
 The job file starts with `# source <path> sha256:<hash>` lines for the source and each file
 that it imports. When a hash no longer matches, the job keeps running and gets the
-condition `stale` until you render it again.
+condition `stale` until you render it again. A render replaces only a job file that starts
+with a `# source` line: a `x.yaml` that you wrote stops the render, unless you pass
+`--replace`. A failed render shows the file and line of the error and the stack frames in
+your files.
 
 ### Plugins and MCP servers
 
@@ -202,9 +212,14 @@ A gate finds work. It reads JSON on stdin and prints JSON:
 - `gone` marks work that no longer exists.
 - cue stores the cursor and the items together, and gives the cursor back on the next
   check.
+- An `id`, a `key`, and a `gone` entry are at most 256 bytes, with no control character.
+  `data` and `cursor` are JSON objects. An ID in both `items` and `gone`, or text after the
+  JSON, fails the check.
+- At `gate.timeout` (default 2m), cue stops the gate and every process that it started.
 
-A job without a gate makes one item per trigger. A model gate runs `claude -p` with
-read-only tools.
+A job without a gate makes one item per trigger. A model gate runs Claude Code with the gate
+input on stdin, no MCP server, and only the read-only tools in `gate.tools`: `Read`, `Grep`,
+and `Glob`.
 
 ### TypeScript gates
 
@@ -349,7 +364,10 @@ item_id: "pr:{repo}#{pr}"
 - The skill reads the payload from `$CUE_INPUT`, in the item's `data.webhook.payload`.
 - cue answers 202 for work it took, 200 for a filtered or known delivery, 404 for a bad
   signature or an unknown job (the same answer for both), 413 over 1 MB, 422 for a payload
-  that fails the params, and 429 when `limit.max_queue` is full.
+  that fails the params, and 429 when `limit.max_queue` is full. A signed body counts once
+  for 24 hours for each job: the same body with a new delivery ID is a replay.
+- A param pattern must match the whole value (`[0-9]+` refuses `12x`), and a param value
+  cannot hold a line break or another control character.
 - `cue fire job:<name> --data @payload.json --event pull_request` sends a delivery through
   the control socket, with no signature. Use it to test a job.
 
@@ -392,7 +410,8 @@ and **Global**. Each row shows its value and where the value comes from: `job`,
 - `⏎` changes the value. A bad value keeps the form open and says why.
 - `del` removes the value from its file, so the default shows again.
 - `e` opens the file in `$EDITOR`.
-- `z` undoes the last change of this session.
+- `z` undoes the last change of this session. It writes back the bytes that the file had
+  before the change, so a cleared key returns to its line with its comment.
 
 The app writes only that value, in the file that holds it. Comments, key order, and other
 fields stay as they were. A save checks that the file did not change since the form opened,
@@ -519,4 +538,7 @@ To run the daemon in a terminal instead, use `cue daemon`.
 
 The state is in `~/.local/state/cue`, the jobs and the config in `~/.config/cue`, and the
 installed binary in `~/.local/share/cue/bin`. `CUE_HOME`, `CUE_CONFIG`, and `CUE_SHARE` move
-them.
+them. One daemon serves one state folder: a second `cue daemon` with the same `CUE_HOME`
+exits with an error that names the first. `cue watchdog` acts only on the service daemon of
+its own `CUE_HOME`, and `cue doctor` and `cue daemon status` say when `CUE_HOME` is not the
+service's state folder.

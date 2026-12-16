@@ -88,7 +88,7 @@ For each item, by its ref (such as item:i4k2q):
 - Run "cue report needs-input <ref> \"<question>\"" when you need the user, then go on with the next item.
 If a cue report command fails, stop working on that item.
 A guard checks every tool call against this job's policy and refuses what is not allowed. Do not try to work around a refusal; report the item as failed instead.
-Write gh commands with an explicit --repo, and give each outbound command as a single command, not chained with others.`, runID, jobName, inputFile, items) + extra)
+Write gh commands with an explicit --repo before the other flags, and give each outbound command as a single command, not chained with others, with each flag and its value as separate words.`, runID, jobName, inputFile, items) + extra)
 }
 
 // GuardParagraph lists the Bash forms that the guard refuses and the forms to use instead.
@@ -128,6 +128,7 @@ func (c ClaudeCode) Build(r Request) (Launch, error) {
 		dir, _ = os.UserHomeDir()
 	}
 	settings := c.Settings(j, r.RunDir, r.CueBin, dir, r.ItemDirs...)
+	AddGateFiles(settings, r.GateFiles)
 	if len(r.Plugins) > 0 {
 		// An attach loads the user's plugins too; the run's own copy replaces them.
 		off := map[string]bool{}
@@ -320,7 +321,7 @@ func (ClaudeCode) Settings(j *job.Job, runDir, cueBin, cwd string, itemDirs ...s
 	}
 	// The permission layer repeats the guard's write list for the file tools. It does not
 	// stop Bash; the sandbox's denyWrite and the guard do.
-	for _, p := range job.AlwaysDeniedWrites {
+	for _, p := range job.NeverWritable(pol) {
 		deny = append(deny, rule("Edit", p))
 	}
 	state := filepath.Dir(filepath.Dir(runDir))
@@ -377,10 +378,27 @@ func (ClaudeCode) Settings(j *job.Job, runDir, cueBin, cwd string, itemDirs ...s
 	}
 	denyWrite := job.SandboxDenyWrites(home, configDir)
 	filesystem := map[string]any{}
+	// Every run: Bash reads nothing in the state folder (forward.secret, other runs, other
+	// items) and no .env file in the job's cwd, as the guard says. The sandbox takes a glob
+	// only under a real folder, so the .env rules cover the cwd. A recursive grep in the cwd
+	// then skips the .env files.
+	denyRead = append(denyRead, state)
+	if filepath.IsAbs(cwd) {
+		denyRead = append(denyRead, filepath.Join(cwd, "**", ".env"), filepath.Join(cwd, "**", ".env.*"))
+	}
+	// The run still reads its own folder (CUE_INPUT, report.sock, and on Linux its temp
+	// folder), its items' folders, and the shared Go cache of a job that builds Go, inside the
+	// denied state folder. On Linux a denied folder is hidden, so without these cue report
+	// and go build fail.
+	allowRead := append([]string{runDir}, itemDirs...)
+	if job.UsesGo(pol) && !job.RunsCode(pol) {
+		allowRead = append(allowRead, GoCache(runDir, j.Name))
+	}
+	filesystem["allowRead"] = allowRead
 	if job.RunsCode(pol) {
 		// A spike script or a test runs in the sandbox, so the sandbox itself must hold what
-		// the guard cannot see: the code reads no credential and no state, and does not
-		// overwrite the council's own output.
+		// the guard cannot see: the code reads no credential, and does not overwrite the
+		// council's own output.
 		for _, g := range job.AlwaysDeniedPaths {
 			if !strings.HasPrefix(g, "~/") || strings.HasPrefix(g, "~/.local/state/cue") {
 				continue
@@ -390,25 +408,13 @@ func (ClaudeCode) Settings(j *job.Job, runDir, cueBin, cwd string, itemDirs ...s
 				denyRead = append(denyRead, p)
 			}
 		}
-		for _, p := range []string{filepath.Join(home, ".config", "gh"), state} {
-			if !slices.Contains(denyRead, p) {
-				denyRead = append(denyRead, p)
-			}
+		if p := filepath.Join(home, ".config", "gh"); !slices.Contains(denyRead, p) {
+			denyRead = append(denyRead, p)
 		}
-		// The sandbox takes a glob only under a real folder: cover .env files in the checkout.
-		if filepath.IsAbs(cwd) {
-			denyRead = append(denyRead, filepath.Join(cwd, "**", ".env"), filepath.Join(cwd, "**", ".env.*"))
-		}
-		// The run still reads its own folder (CUE_INPUT, report.sock, and on Linux its temp
-		// folder) and its items' folders (with the Go cache) inside the denied state folder.
-		// On Linux a denied folder is hidden, so without these cue report and go build fail.
-		allowRead := []string{runDir}
 		for _, d := range itemDirs {
-			allowRead = append(allowRead, d)
 			denyWrite = append(denyWrite, filepath.Join(d, "out", "doc.md"), filepath.Join(d, "out", "summary.md"),
 				filepath.Join(d, "out", "council"))
 		}
-		filesystem["allowRead"] = allowRead
 	}
 	hosts := pol.Hosts
 	if hosts == nil {
@@ -435,6 +441,36 @@ func (ClaudeCode) Settings(j *job.Job, runDir, cueBin, cwd string, itemDirs ...s
 		"permissions": permissions(allow, deny, itemDirs),
 		"sandbox":     sandbox,
 	}
+}
+
+// AddGateFiles adds the gate files of the loaded jobs (gate.ProtectedFiles) to the settings
+// of a run: an Edit deny rule for each file, and for everything below a folder, and an entry
+// in the sandbox's denyWrite. The daemon runs these files outside the sandbox.
+func AddGateFiles(settings map[string]any, files []string) {
+	if len(files) == 0 {
+		return
+	}
+	perms, _ := settings["permissions"].(map[string]any)
+	sandbox, _ := settings["sandbox"].(map[string]any)
+	fs, _ := sandbox["filesystem"].(map[string]any)
+	if perms == nil || fs == nil {
+		return
+	}
+	deny, _ := perms["deny"].([]string)
+	denyWrite, _ := fs["denyWrite"].([]string)
+	for _, f := range files {
+		if !filepath.IsAbs(f) {
+			continue
+		}
+		deny = append(deny, "Edit(/"+f+")")
+		if st, err := os.Stat(f); err == nil && st.IsDir() {
+			deny = append(deny, "Edit(/"+f+"/**)")
+		}
+		if !slices.Contains(denyWrite, f) {
+			denyWrite = append(denyWrite, f)
+		}
+	}
+	perms["deny"], fs["denyWrite"] = deny, denyWrite
 }
 
 // permissions is the permissions block of a run's settings. Each item's out folder is an

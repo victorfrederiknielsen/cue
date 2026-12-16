@@ -50,6 +50,7 @@ func ControlSocket() string   { return filepath.Join(Root(), "control.sock") }
 func ClientToken() string     { return filepath.Join(Root(), "client.token") }
 func ForwardSecret() string   { return filepath.Join(Root(), "forward.secret") }
 func Heartbeat() string       { return filepath.Join(Root(), "heartbeat") }
+func DaemonLock() string      { return filepath.Join(Root(), "daemon.lock") }
 func DaemonLog() string       { return filepath.Join(Root(), "daemon.log") }
 func RunsDir() string         { return filepath.Join(Root(), "runs") }
 func RunDir(id string) string { return filepath.Join(RunsDir(), id) }

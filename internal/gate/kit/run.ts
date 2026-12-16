@@ -18,13 +18,16 @@ if (process.argv.includes("--render")) {
 
 // render imports a job source and prints its default export as one line of JSON. It
 // prints each module that the import loaded as a stderr line "cue-render-module <path>".
-// The clock, the random numbers, and the network are stubbed: two renders of one source
-// must print the same line. The pass number in CUE_RENDER_PASS gives each render its own
-// clock and seed, so a source that depends on either prints another line on the next pass.
+// The clock, the random numbers, the user, the host name, and the network are stubbed: two
+// renders of one source must print the same line. The pass number in CUE_RENDER_PASS gives
+// each render its own clock, seed, user, and host name, so a source that depends on one of
+// them prints another line on the next pass. cue sets HOME, USER, and LOGNAME for each pass.
 async function render(source: string) {
   const pass = Number(process.env.CUE_RENDER_PASS ?? "0") || 0;
   const RealDate = Date;
-  const epoch = 1_000_000_000_000 + pass * 86_400_000;
+  // Each pass moves the clock by 400 days, 5 hours, 7 minutes, 11 seconds, and 13 ms, so
+  // that the year, the month, the day, the weekday, and each smaller part change.
+  const epoch = 1_000_000_000_000 + pass * (400 * 86_400_000 + 5 * 3_600_000 + 7 * 60_000 + 11_000 + 13);
   class StubDate extends RealDate {
     constructor(...args: any[]) { super(...(args.length ? (args as [any]) : [epoch])); }
     static now() { return epoch; }
@@ -47,6 +50,10 @@ async function render(source: string) {
   const dgram: any = (await import("node:dgram")).default;
   dgram.createSocket = refuse("a UDP socket");
   if (dgram.Socket) for (const m of ["bind", "connect", "send"]) dgram.Socket.prototype[m] = refuse("a UDP socket");
+  const os: any = (await import("node:os")).default;
+  const user = `cue-render-${pass}`;
+  os.userInfo = () => ({ uid: -1, gid: -1, username: user, homedir: process.env.HOME ?? "", shell: null });
+  os.hostname = () => user;
   nodeModule.syncBuiltinESMExports();
 
   const modules = new Set<string>();

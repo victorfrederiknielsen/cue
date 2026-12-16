@@ -170,10 +170,11 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	// The indexes need deliveries.repo and gate_checks.item and hook, which addColumns adds to
+	// The indexes need deliveries.repo and body_hash and gate_checks.item and hook, which addColumns adds to
 	// an old database. The gate_checks indexes keep a run listing from scanning the whole gate
 	// log once for each item.
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS deliveries_repo ON deliveries(repo, at);
+CREATE INDEX IF NOT EXISTS deliveries_body ON deliveries(job, body_hash);
 CREATE INDEX IF NOT EXISTS gate_checks_item ON gate_checks(item, hook, id);
 CREATE INDEX IF NOT EXISTS gate_checks_job ON gate_checks(job, hook, id);
 CREATE INDEX IF NOT EXISTS items_run ON items(run_id, created);
@@ -270,6 +271,8 @@ var columns = []struct{ table, name, def string }{
 	{"deliveries", "repo", "TEXT NOT NULL DEFAULT ''"},
 	// The counter scope that the gate named for the item; '' is none.
 	{"items", "scope", "TEXT NOT NULL DEFAULT ''"},
+	// The hex SHA-256 of a signed delivery body; '' for a cue fire, a token delivery, or an old row.
+	{"deliveries", "body_hash", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // triggers keeps items.hook_seq current: every write to the status, the pending hook, or
@@ -410,7 +413,7 @@ func (s *Store) Job(name string) (JobState, error) {
 	err := s.DB.QueryRow(`SELECT name, paused, holds, conditions, failed_runs, failed_checks, next_check, last_check, paused_by FROM jobs WHERE name=?`, name).
 		Scan(&js.Name, &js.Paused, &holds, &conds, &js.FailedRuns, &js.FailedChecks, &js.NextCheck, &js.LastCheck, &js.PausedBy)
 	if err != nil {
-		return js, err
+		return js, notFound(err, "job", name)
 	}
 	json.Unmarshal([]byte(holds), &js.Holds)
 	json.Unmarshal([]byte(conds), &js.Conditions)

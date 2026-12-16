@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,7 +35,7 @@ func (m model) View() string {
 	case m.err != nil:
 		body = m.viewNoDaemon()
 	case m.help:
-		body = helpText()
+		body = m.viewHelp()
 	default:
 		switch m.screen {
 		case scJobs:
@@ -56,6 +57,10 @@ func (m model) View() string {
 		}
 	}
 	keyLines := m.footer()
+	// A screen too short for the whole key bar keeps its first lines: the actions.
+	if n := max(m.h-4, 1); len(keyLines) > n {
+		keyLines = keyLines[:n]
+	}
 	top, docked, _ := strings.Cut(strings.TrimRight(body, "\n"), dock+"\n")
 	var detail []string
 	if docked != "" {
@@ -63,8 +68,11 @@ func (m model) View() string {
 	}
 	// Header and its rule, the tooltip, the footer rule, and the key lines. The detail
 	// block sits at the bottom of the content, next to the tooltip and the keys.
-	room := m.h - 4 - len(keyLines)
+	room := max(m.h-4-len(keyLines), 0)
 	lines := layout(strings.Split(top, "\n"), detail, room)
+	if len(lines) > room {
+		lines = lines[:room]
+	}
 	for i, l := range lines {
 		lines[i] = fit(l, m.w)
 	}
@@ -74,18 +82,46 @@ func (m model) View() string {
 	b.WriteString(strings.Join(keyLines, "\n"))
 	out := b.String()
 	if m.form != nil {
-		return m.overlayForm(out)
+		out = m.overlayForm(out)
 	}
-	return out
+	return clip(out, m.w, m.h)
 }
 
-// fit cuts styled text to w terminal columns.
+// clip cuts a screen to h lines of at most w columns.
+func clip(s string, w, h int) string {
+	lines := strings.Split(s, "\n")
+	if len(lines) > h {
+		lines = lines[:max(h, 1)]
+	}
+	for i, l := range lines {
+		if lipgloss.Width(l) > w {
+			lines[i] = fit(l, w)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// fit cuts styled text to w terminal columns, on one line.
 func fit(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
-	return ansi.Truncate(s, w, "…")
+	return ansi.Truncate(flat(s), w, "…")
 }
+
+// oneLine turns each line break and tab into a space.
+var oneLine = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ")
+
+// flat puts text on one line, so that a row of a list stays one line.
+func flat(s string) string {
+	if !strings.ContainsAny(s, "\n\r\t") {
+		return s
+	}
+	return oneLine.Replace(s)
+}
+
+// noTabs turns each tab and carriage return into a space and keeps the line breaks.
+var noTabs = strings.NewReplacer("\r\n", "\n", "\r", " ", "\t", " ")
 
 // cell fits styled text into exactly w columns.
 func cell(s string, w int) string {
@@ -103,7 +139,7 @@ func wrap(s string, w int, indent string) []string {
 		w = 10
 	}
 	var out []string
-	for _, l := range strings.Split(ansi.Wrap(s, w, " "), "\n") {
+	for _, l := range strings.Split(ansi.Wrap(noTabs.Replace(s), w, " "), "\n") {
 		out = append(out, indent+l)
 	}
 	return out
@@ -399,7 +435,10 @@ func dropKey(ks []key, k string) []key {
 // screen's navigation keys, dim. It wraps instead of hiding keys.
 func (m model) footer() []string {
 	if m.help {
-		return []string{stDim.Render("any key closes the help")}
+		if m.helpScroll() > 0 {
+			return []string{fit(stDim.Render("j/k scroll · any other key closes the help"), m.w)}
+		}
+		return []string{fit(stDim.Render("any key closes the help"), m.w)}
 	}
 	acts, nav := m.keys()
 	var a, n []string
@@ -448,7 +487,7 @@ func wrapParts(parts []string, w int) []string {
 	cur := ""
 	for _, p := range parts {
 		if cur != "" && lipgloss.Width(cur)+2+lipgloss.Width(p) > w {
-			lines = append(lines, cur)
+			lines = append(lines, fit(cur, w))
 			cur = ""
 		}
 		if cur != "" {
@@ -457,7 +496,7 @@ func wrapParts(parts []string, w int) []string {
 		cur += p
 	}
 	if cur != "" {
-		lines = append(lines, cur)
+		lines = append(lines, fit(cur, w))
 	}
 	return lines
 }
@@ -478,7 +517,7 @@ func (m model) escLabel() string {
 		case scInbox:
 			return "inbox"
 		case scJob:
-			return m.job
+			return fit(m.job, 24)
 		case scRuns:
 			return "runs"
 		}
@@ -1029,9 +1068,17 @@ func (m model) viewJobs() string {
 func money(today, limit float64) string {
 	s := fmt.Sprintf("$%.2f", today)
 	if limit > 0 {
-		s += fmt.Sprintf(" of $%.0f", limit)
+		s += " of " + dollars(limit)
 	}
 	return s
+}
+
+// dollars writes a limit in whole dollars when it has no cents: $5, $7.50.
+func dollars(v float64) string {
+	if v == math.Trunc(v) {
+		return fmt.Sprintf("$%.0f", v)
+	}
+	return fmt.Sprintf("$%.2f", v)
 }
 
 // jobDetail is the detail block of the selected job: what it is, why it stops, and what
@@ -1139,10 +1186,16 @@ type logRow struct {
 func (m model) gateLog() []logRow {
 	var out []logRow
 	for i := range m.data.checks {
-		out = append(out, logRow{at: m.data.checks[i].At, check: &m.data.checks[i]})
+		c := &m.data.checks[i]
+		if m.match(c.Hook, c.Result, c.Summary, c.Error, c.Item, c.Trigger) {
+			out = append(out, logRow{at: c.At, check: c})
+		}
 	}
 	for i := range m.data.hooks {
-		out = append(out, logRow{at: m.data.hooks[i].At, hook: &m.data.hooks[i]})
+		h := &m.data.hooks[i]
+		if m.match(h.Source, h.Status, h.Event, h.Detail, h.Item, h.Delivery) {
+			out = append(out, logRow{at: h.At, hook: h})
+		}
 	}
 	sort.SliceStable(out, func(i, k int) bool { return out[i].at > out[k].at })
 	return out
@@ -1168,7 +1221,10 @@ func (lr logRow) line() string {
 		}
 		src := "gate"
 		switch ch.Hook {
-		case "prepare", "ended", "setting":
+		case "setting":
+			// The source column says setting once; the text starts with the key.
+			src, res, msg = "setting", cell("changed", 11), strings.TrimPrefix(msg, "setting ")
+		case "prepare", "ended":
 			src = ch.Hook
 			if ch.Result != "failed" {
 				res = cell(ch.Result, 11)
@@ -1394,6 +1450,12 @@ func (m model) viewJob() string {
 		}
 	}
 	b.WriteString(m.filterTag())
+	switch {
+	case m.tab == tabRuns && len(m.data.runs) >= jobRunsLimit:
+		b.WriteString(newestNote(jobRunsLimit, "runs"))
+	case m.tab == tabItems && len(m.data.items) >= jobItemsLimit:
+		b.WriteString(newestNote(jobItemsLimit, "items"))
+	}
 	// The tab line ends at its last label.
 	if s := strings.TrimRight(b.String(), " "); len(s) < b.Len() {
 		b.Reset()
@@ -1406,7 +1468,7 @@ func (m model) viewJob() string {
 	case tabRuns:
 		rs := m.runList()
 		if len(rs) == 0 {
-			b.WriteString(" " + stDim.Render("no runs yet · n runs the job now") + "\n")
+			b.WriteString(" " + stDim.Render(m.emptyText("no runs yet · n runs the job now", "run")) + "\n")
 			break
 		}
 		b.WriteString(strings.Join(runTable(rs, c, m.w, false), "\n") + "\n")
@@ -1414,7 +1476,7 @@ func (m model) viewJob() string {
 	case tabItems:
 		is := m.filteredItems()
 		if len(is) == 0 {
-			b.WriteString(" " + stDim.Render("no items yet · the gate reports them") + "\n")
+			b.WriteString(" " + stDim.Render(m.emptyText("no items yet · the gate reports them", "item")) + "\n")
 			break
 		}
 		keys := false
@@ -1473,13 +1535,13 @@ func (m model) viewJob() string {
 	case tabChecks:
 		rows := m.gateLog()
 		if len(rows) == 0 {
-			b.WriteString(" " + stDim.Render("no checks yet · c checks the gate now") + "\n")
+			b.WriteString(" " + stDim.Render(m.emptyText("no checks yet · c checks the gate now", "row")) + "\n")
 			break
 		}
 		if len(m.data.hooks) == 0 && !slices.ContainsFunc(m.data.checks, func(c store.GateCheck) bool { return c.Hook != "" }) {
 			b.WriteString(head(cell("CHECKED", 10)+cell("RESULT", 8)+"SUMMARY") + "\n" + listMark + "\n")
-			for i, ch := range m.data.checks {
-				b.WriteString(row(i == c, m.w, checkLine(ch)) + "\n")
+			for i, lr := range rows {
+				b.WriteString(row(i == c, m.w, checkLine(*lr.check)) + "\n")
 			}
 			break
 		}
@@ -1493,6 +1555,19 @@ func (m model) viewJob() string {
 		b.WriteString(dock + "\n" + strings.Join(detail, "\n") + "\n")
 	}
 	return b.String()
+}
+
+// newestNote says that a full list shows only its newest rows.
+func newestNote(n int, noun string) string {
+	return stDim.Render(fmt.Sprintf("  the newest %d %s", n, noun))
+}
+
+// emptyText is the line of an empty list: none matches the filter, or there is none yet.
+func (m model) emptyText(none, noun string) string {
+	if m.filter != "" {
+		return "no " + noun + " matches the filter · esc clears it"
+	}
+	return none
 }
 
 func runDetailBlock(r store.Run, w int) []string {
@@ -1896,23 +1971,34 @@ func (m model) viewInbox() string {
 
 func (m model) overlayForm(base string) string {
 	f := m.form
-	inner := min(84, m.w-4) - 4
-	var b strings.Builder
+	inner := max(min(84, m.w-4)-4, 10)
+	// lines are the box's content; the focused field ends at line focusEnd.
+	var lines []string
+	add := func(ls ...string) { lines = append(lines, ls...) }
+	focusEnd := -1
+	input := func(i int) string {
+		in := f.inputs[i]
+		in.Width = min(in.Width, inner-3)
+		return in.View()
+	}
 	title := strings.Split(f.title, "\n")
 	head := stBold
 	if f.danger {
 		head = stRed.Bold(true)
 	}
-	b.WriteString(head.Render(title[0]) + "\n")
-	for _, l := range title[1:] {
-		b.WriteString(strings.Join(wrap(l, inner, ""), "\n") + "\n")
+	for _, l := range wrap(title[0], inner, "") {
+		add(head.Render(l))
 	}
-	b.WriteString("\n")
+	for _, l := range title[1:] {
+		add(wrap(l, inner, "")...)
+	}
+	add("")
+	var hint string
 	if f.confirm {
 		if f.yesOnly {
-			b.WriteString(stBold.Render("[y] yes") + "  " + stDim.Render("[esc] no"))
+			hint = stBold.Render("[y] yes") + "  " + stDim.Render("[esc] no")
 		} else {
-			b.WriteString(stBold.Render("[y] yes") + "  " + stDim.Render("[n] no"))
+			hint = stBold.Render("[y] yes") + "  " + stDim.Render("[n] no")
 		}
 	} else {
 		if f.list {
@@ -1921,53 +2007,58 @@ func (m model) overlayForm(base string) string {
 			end := min(len(f.inputs), f.top+maxListInputs)
 			for i := f.top; i < end; i++ {
 				if g := f.groupOf[i]; i == f.top || f.groupOf[i-1] != g {
-					b.WriteString(stDim.Render(fit(f.groupLabels[g], inner)) + "\n")
+					add(stDim.Render(fit(f.groupLabels[g], inner)))
 				}
-				b.WriteString(f.inputs[i].View() + "\n")
+				add(input(i))
+				if i == f.focus {
+					focusEnd = len(lines)
+				}
 			}
 			if f.errLine != "" {
 				for _, l := range wrap("✗ "+f.errLine, inner, "  ") {
-					b.WriteString(stRed.Render(l) + "\n")
+					add(stRed.Render(l))
 				}
 			}
 			for _, l := range f.info {
 				for _, w := range wrap(l, inner, "") {
-					b.WriteString(stDim.Render(w) + "\n")
+					add(stDim.Render(w))
 				}
 			}
-			b.WriteString("\n")
+			add("")
 		}
-		for i, in := range f.inputs {
+		for i := range f.inputs {
 			if f.list {
 				break
 			}
 			if f.info != nil {
 				// An edit form: the input, the check's words in red, then dim lines.
-				b.WriteString(in.View() + "\n")
+				add(input(i))
 				if f.errLine != "" {
-					b.WriteString(stRed.Render(fit("✗ "+f.errLine, inner)) + "\n")
+					add(stRed.Render(fit("✗ "+f.errLine, inner)))
 				}
 				for _, l := range f.info {
 					for _, w := range wrap(l, inner, "") {
-						b.WriteString(stDim.Render(w) + "\n")
+						add(stDim.Render(w))
 					}
 				}
-				b.WriteString("\n")
-				continue
+			} else {
+				// A label's first line is dim context; the lines after it are what to answer.
+				ls := strings.Split(f.labels[i], "\n")
+				add(stDim.Render(fit(ls[0], inner)))
+				for _, l := range ls[1:] {
+					add(wrap(l, inner, "")...)
+				}
+				add(input(i))
+				if f.errLine != "" {
+					add(stRed.Render(fit("✗ "+f.errLine, inner)))
+				}
 			}
-			// A label's first line is dim context; the lines after it are what to answer.
-			ls := strings.Split(f.labels[i], "\n")
-			b.WriteString(stDim.Render(fit(ls[0], inner)) + "\n")
-			for _, l := range ls[1:] {
-				b.WriteString(strings.Join(wrap(l, inner, ""), "\n") + "\n")
+			if i == f.focus {
+				focusEnd = len(lines)
 			}
-			b.WriteString(in.View() + "\n")
-			if f.errLine != "" {
-				b.WriteString(stRed.Render(fit("✗ "+f.errLine, inner)) + "\n")
-			}
-			b.WriteString("\n")
+			add("")
 		}
-		hint := stBold.Render("[ctrl+s] send") + "  " + stDim.Render("tab next field  esc cancel")
+		hint = stBold.Render("[ctrl+s] send") + "  " + stDim.Render("tab next field  esc cancel")
 		escText := "esc cancel"
 		if f.back != nil {
 			escText = "[esc] back to the edit"
@@ -1994,10 +2085,39 @@ func (m model) overlayForm(base string) string {
 		case len(f.inputs) == 1:
 			hint = stBold.Render("[⏎] "+verb) + "  " + stDim.Render("esc cancel")
 		}
-		b.WriteString(hint)
 	}
-	box := stBox.Width(inner + 4).Render(b.String())
+	add(fit(hint, inner))
+	// The box's border takes two lines. A form taller than the screen keeps its first
+	// line and its keys, and shows the lines around the focused field.
+	lines = formWindow(lines, max(m.h-2, 3), focusEnd)
+	box := stBox.Width(inner + 4).Render(strings.Join(lines, "\n"))
 	return lipgloss.Place(m.w, m.h, lipgloss.Center, lipgloss.Center, box, lipgloss.WithWhitespaceChars(" "))
+}
+
+// formWindow cuts the lines of a form to room lines. It keeps the first line and the last
+// (the title and the keys), and from the rest the lines up to focusEnd, the end of the
+// focused field, with a dim count of the lines that it hides above and below.
+func formWindow(lines []string, room, focusEnd int) []string {
+	if len(lines) <= room {
+		return lines
+	}
+	mid := lines[1 : len(lines)-1]
+	focusEnd = max(focusEnd-1, 0)
+	avail := max(room-4, 1) // the title, the keys, and the two counts
+	// The focused field ends at the bottom of the window, so its input always shows.
+	from := max(min(focusEnd-avail, len(mid)-avail), 0)
+	to := min(from+avail, len(mid))
+	out := []string{lines[0], stDim.Render(fmt.Sprintf("↑ %d more lines", from))}
+	if from == 0 {
+		out[1] = ""
+	}
+	out = append(out, mid[from:to]...)
+	if below := len(mid) - to; below > 0 {
+		out = append(out, stDim.Render(fmt.Sprintf("↓ %d more lines", below)))
+	} else {
+		out = append(out, "")
+	}
+	return append(out, lines[len(lines)-1])
 }
 
 // readEvents turns a run's stream-json file into display lines.
@@ -2071,46 +2191,125 @@ var (
 	}
 )
 
-func legend(f func() [][2]string) string {
-	var parts []string
-	for _, p := range f() {
-		parts = append(parts, p[0]+" "+p[1])
-	}
-	return strings.Join(parts, "   ")
+type helpKey struct{ k, what string }
+
+// helpRows are the keys of the help, in pairs that share a row when the screen is wide. A
+// pair with an empty second key takes the whole row.
+var helpRows = [][2]helpKey{
+	{{"j k ↑ ↓", "move"}, {"esc", "back"}},
+	{{"⏎", "open"}, {"i", "inbox"}},
+	{{"tab", "next tab or pivot"}, {"?", "these keys"}},
+	{{"/", "filter the list (Stats runs: denied calls too)"}},
+	{{"n", "run the job now"}, {"c", "check the gate (dry run)"}},
+	{{"r", "reply (one form)"}, {"a", "attach to an ended run"}},
+	{{"R", "retry"}, {"x", "cancel the run"}},
+	{{"d", "dismiss"}, {"L", "log of the selected object"}},
+	{{"p", "pause the job"}, {"u", "resume the job (your pause)"}},
+	{{"", "(on a lifecycle heading p and u act on the whole lifecycle)"}},
+	{{"P", "pause all"}, {"U", "resume all"}},
+	{{"h", "clear a hold"}, {"g", "test the guard"}},
+	{{"e", "edit the job file"}, {"N", "new job"}},
+	{{"v", "card of the job: items, run, pass, limits, hand-over (f: full, esc: back)"}},
+	{{",", "settings: change a value in a job or config file (⏎ change, del clear, z undo)"}},
+	{{"D", "delete the job (asks for its name)"}},
+	{{"T", "take over a running run: stop it and open its session"}},
+	{{"s", "stats: cost, tokens, refusals by job, item, day, run"}},
+	{{"f", "the period of the stats: 30, 7, 90 days, or all"}},
+	{{"⏎", "send a one-field form"}, {"ctrl+s", "send a form with fields"}},
+	{{"tab", "next field in a form"}, {"q", "quit"}},
 }
 
-func helpText() string {
-	return `
-  Keys (each key means one thing on every screen)
+// helpLines is the help at width w: two columns of keys when they fit, else one, and the
+// legends wrapped under their labels.
+func helpLines(w int) []string {
+	// Two columns when every pair fits on one line.
+	const keyW = 10
+	colW, rightW := 0, 0
+	for _, r := range helpRows {
+		if r[1].k != "" {
+			colW = max(colW, lipgloss.Width(r[0].what)+2)
+			rightW = max(rightW, lipgloss.Width(r[1].what))
+		}
+	}
+	two := 2+2*keyW+colW+rightW <= w
+	entry := func(k helpKey) []string {
+		ls := wrap(k.what, w, strings.Repeat(" ", 2+keyW))
+		ls[0] = fmt.Sprintf("  %-*s", keyW, k.k) + strings.TrimLeft(ls[0], " ")
+		return ls
+	}
+	out := []string{"", "  Keys (each key means one thing on every screen)", ""}
+	for _, r := range helpRows {
+		switch {
+		case r[1].k == "":
+			out = append(out, entry(r[0])...)
+		case two:
+			left := fmt.Sprintf("%-*s%s", keyW, r[0].k, r[0].what)
+			out = append(out, fit("  "+cell(left, keyW+colW)+fmt.Sprintf("%-*s%s", keyW, r[1].k, r[1].what), w))
+		default:
+			out = append(out, entry(r[0])...)
+			out = append(out, entry(r[1])...)
+		}
+	}
+	out = append(out, "")
+	parts := func(f func() [][2]string) []string {
+		var ps []string
+		for _, p := range f() {
+			ps = append(ps, p[0]+" "+p[1])
+		}
+		return ps
+	}
+	legends := []struct {
+		label string
+		parts []string
+		sep   string
+	}{
+		{"Jobs", parts(jobLegend), "   "}, {"Items", parts(itemLegend), "   "}, {"Inbox", parts(inboxLegend), "   "}, {"Runs", parts(runLegend), "   "},
+		{"Stats", []string{"tab: job › item › day › run", stDim.Render("·") + " no cost that day", "█ start-up", stDim.Render("░") + " the rest of the cost",
+			stDim.Render("–") + " job file removed", stDim.Render("n/a") + " no record of the token use"}, "   "},
+		{"Colours", []string{stAmber.Render("amber waits for you"), stRed.Render("red is broken"), stViolet.Render("violet is unsure"),
+			stBlue.Render("blue is working"), stGreen.Render("green is active"), stDim.Render("dim is paused or settled")}, " · "},
+	}
+	for _, l := range legends {
+		out = append(out, packParts(fmt.Sprintf("  %-9s", l.label), strings.Repeat(" ", 11), l.parts, l.sep, w)...)
+	}
+	return out
+}
 
-  j k ↑ ↓   move                      /        filter the list (Stats runs: denied calls too)
-  ⏎         open                      esc      back
-  tab       next tab or pivot         i        inbox
-  n         run the job now           c        check the gate (dry run)
-  r         reply (one form)          a        attach to an ended run
-  R         retry                     x        cancel the run
-  d         dismiss                   L        log of the selected object
-  p         pause the job             u        resume the job (your pause)
-            (on a lifecycle heading they act on the whole lifecycle)
-  P         pause all                 U        resume all
-  h         clear a hold              g        test the guard
-  e         edit the job file         N        new job
-  v         card of the job: items, run, pass, limits, hand-over (f: full, esc: back)
-  ,         settings: change a value in a job or config file (⏎ change, del clear, z undo)
-  D         delete the job (asks for its name)
-  T         take over a running run: stop it and open its session
-  s         stats: cost, tokens, refusals by job, item, day, run
-  f         the period of the stats: 30, 7, 90 days, or all
-  ⏎         send a one-field form     ctrl+s   send a form with fields
-  tab       next field in a form      q        quit
+// packParts puts parts on lines of at most w columns, as many on a line as fit, and never
+// breaks a part. The first line starts with first, and the others with indent.
+func packParts(first, indent string, parts []string, sep string, w int) []string {
+	var out []string
+	line := first
+	empty := true
+	for _, p := range parts {
+		switch {
+		case empty:
+			line += p
+		case lipgloss.Width(line+sep+p) <= w:
+			line += sep + p
+		default:
+			out = append(out, fit(line, w))
+			line = indent + p
+		}
+		empty = false
+	}
+	return append(out, fit(line, w))
+}
 
-  Jobs     ` + legend(jobLegend) + `
-  Items    ` + legend(itemLegend) + `
-  Inbox    ` + legend(inboxLegend) + `
-  Runs     ` + legend(runLegend) + `
-  Stats    tab: job › item › day › run   ` + stDim.Render("·") + ` no cost that day   █ start-up   ` + stDim.Render("░") + ` the rest of the cost
-           ` + stDim.Render("–") + ` job file removed   ` + stDim.Render("n/a") + ` no record of the token use
-  Colours  ` + stAmber.Render("amber waits for you") + ` · ` + stRed.Render("red is broken") + ` · ` + stViolet.Render("violet is unsure") + `
-           ` + stBlue.Render("blue is working") + ` · ` + stGreen.Render("green is active") + ` · ` + stDim.Render("dim is paused or settled") + `
-`
+// helpRoom is the number of lines the help has on the screen, above its one key line.
+func (m model) helpRoom() int { return max(m.h-5, 1) }
+
+// helpScroll is the most that j moves the help down.
+func (m model) helpScroll() int { return max(len(helpLines(m.w))-m.helpRoom()+1, 0) }
+
+// viewHelp shows the lines of the help from helpTop, with a count of the lines below.
+func (m model) viewHelp() string {
+	lines, room := helpLines(m.w), m.helpRoom()
+	if len(lines) <= room {
+		return strings.Join(lines, "\n")
+	}
+	top := min(max(m.helpTop, 0), m.helpScroll())
+	shown := lines[top:min(top+room-1, len(lines))]
+	more := stDim.Render(fmt.Sprintf("  lines %d–%d of %d", top+1, top+len(shown), len(lines)))
+	return strings.Join(append(append([]string{}, shown...), more), "\n")
 }

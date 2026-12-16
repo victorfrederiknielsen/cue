@@ -197,6 +197,11 @@ func TestFormats(t *testing.T) {
 			t.Errorf("ParseSince(%q) = %v, %v", in, got, err)
 		}
 	}
+	for _, in := range []string{"-5d", "-1w", "-3h", "x"} {
+		if _, err := ParseSince(in); err == nil {
+			t.Errorf("ParseSince(%q) gives no error", in)
+		}
+	}
 	if Since(30*24*time.Hour) != "last 30 days" || Since(0) != "all time" {
 		t.Errorf("Since words")
 	}

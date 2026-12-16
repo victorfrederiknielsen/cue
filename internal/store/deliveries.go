@@ -35,6 +35,8 @@ type Delivery struct {
 	Code     int             `json:"code"` // the HTTP status that cue answered
 	Body     json.RawMessage `json:"body,omitempty"`
 	Repo     string          `json:"repo,omitempty"` // the repository of the forward entry, from the config
+	// BodyHash is the hex SHA-256 of a signed body; empty for a cue fire and a token delivery.
+	BodyHash string `json:"-"`
 }
 
 const deliverySchema = `
@@ -66,8 +68,8 @@ func (s *Store) LogDelivery(d Delivery) (int64, error) {
 	if d.At == 0 {
 		d.At = now()
 	}
-	res, err := s.DB.Exec(`INSERT INTO deliveries(job,at,delivery,event,source,status,detail,item,code,body,repo) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		d.Job, d.At, d.Delivery, Clean(d.Event), d.Source, d.Status, Clean(d.Detail), d.Item, d.Code, string(d.Body), d.Repo)
+	res, err := s.DB.Exec(`INSERT INTO deliveries(job,at,delivery,event,source,status,detail,item,code,body,repo,body_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+		d.Job, d.At, d.Delivery, Clean(d.Event), d.Source, d.Status, Clean(d.Detail), d.Item, d.Code, string(d.Body), d.Repo, d.BodyHash)
 	if err != nil {
 		return 0, err
 	}
@@ -84,6 +86,17 @@ func (s *Store) DeliveryByID(job, delivery string) (Delivery, bool) {
 	}
 	d, err := scanDelivery(s.DB.QueryRow(`SELECT `+deliveryCols+` FROM deliveries WHERE job=? AND delivery=? AND code BETWEEN 200 AND 299 AND status<>? ORDER BY id LIMIT 1`,
 		job, delivery, DeliveryDuplicate))
+	return d, err == nil
+}
+
+// DeliveryByBody returns the first stored delivery of a job, at or after since, with a
+// signed body of the hash bodyHash, that cue took: one it answered with a 2xx code.
+func (s *Store) DeliveryByBody(job, bodyHash string, since time.Time) (Delivery, bool) {
+	if bodyHash == "" {
+		return Delivery{}, false
+	}
+	d, err := scanDelivery(s.DB.QueryRow(`SELECT `+deliveryCols+` FROM deliveries WHERE job=? AND body_hash=? AND at>=? AND code BETWEEN 200 AND 299 AND status<>? ORDER BY id LIMIT 1`,
+		job, bodyHash, since.Unix(), DeliveryDuplicate))
 	return d, err == nil
 }
 

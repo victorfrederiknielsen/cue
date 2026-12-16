@@ -27,7 +27,7 @@ func needNode(t *testing.T) string {
 // The kit's own tests: node --test in internal/gate/kit/testdata.
 func TestKitTests(t *testing.T) {
 	node := needNode(t)
-	cmd := exec.Command(node, "--test", "ci.test.ts", "kit.test.ts", "jev.test.ts", "render.test.ts", "job.test.ts")
+	cmd := exec.Command(node, "--test", "ci.test.ts", "kit.test.ts", "jev.test.ts", "render.test.ts", "job.test.ts", "output.test.ts")
 	cmd.Dir = filepath.Join("kit", "testdata")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("node --test: %v\n%s", err, out)

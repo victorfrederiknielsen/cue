@@ -60,7 +60,8 @@ var listSays = map[string]string{
 }
 
 // Widens compares two loaded jobs and returns an item for each difference that gives a run more
-// power, and nothing else. A removal is not a difference that it reports.
+// power, and nothing else. A removal is not a difference that it reports, except the removal of
+// the last policy.read entry: an empty policy.read is ./**.
 func Widens(old, new *job.Job) []WideItem {
 	if old == nil || new == nil {
 		return nil
@@ -69,10 +70,10 @@ func Widens(old, new *job.Job) []WideItem {
 	var items []WideItem
 	for _, g := range PolicyGroup {
 		have := map[string]bool{}
-		for _, e := range PolicyList(old.Policy, g) {
+		for _, e := range effectiveList(old.Policy, g) {
 			have[e] = true
 		}
-		for _, e := range PolicyList(new.Policy, g) {
+		for _, e := range effectiveList(new.Policy, g) {
 			if have[e] {
 				continue
 			}
@@ -152,6 +153,16 @@ func Widens(old, new *job.Job) []WideItem {
 		})
 	}
 	return items
+}
+
+// effectiveList returns a policy list as the guard reads it: an empty policy.read is ./**, the
+// cwd and every file below it.
+func effectiveList(p job.Policy, g string) []string {
+	l := PolicyList(p, g)
+	if g == "read" && len(l) == 0 {
+		return []string{"./**"}
+	}
+	return l
 }
 
 // SaysLines returns one sentence for each kind of item. The items of one kind that came from

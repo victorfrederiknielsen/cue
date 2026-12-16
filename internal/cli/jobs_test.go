@@ -469,3 +469,37 @@ func TestExampleJobHasADescription(t *testing.T) {
 		t.Fatal("the example job has no description")
 	}
 }
+
+// cue validate fails when policy.write covers the job's gate file or a module that it
+// imports: the daemon runs them outside the sandbox (B4).
+func TestValidateGateWrites(t *testing.T) {
+	cwd := t.TempDir()
+	for name, body := range map[string]string{
+		"check.sh": "#!/bin/sh\necho '{}'\n", "a.gate.ts": "import { x } from \"./lib/util\";\n",
+		"lib/util.ts": "export const x = 1;\n",
+	} {
+		os.MkdirAll(filepath.Dir(filepath.Join(cwd, name)), 0o755)
+		if err := os.WriteFile(filepath.Join(cwd, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	job := func(gate, write string) string {
+		return "version: 1\nskill: x\ncwd: " + cwd + "\ntrigger: {every: 5m}\ngate: " + gate +
+			"\npolicy: {commands: [ls], write: [\"" + write + "\"]}\n"
+	}
+	lifecycleDir(t, map[string]string{
+		"cmd.yaml":    job("{command: [./check.sh]}", "./**"),
+		"ts.yaml":     job("{file: a.gate.ts}", "./lib/**"),
+		"narrow.yaml": job("{command: [./check.sh]}", "./out/**"),
+	})
+	if code, out := validateOut(t, "job:cmd"); code == 0 || !strings.Contains(out, "✗ job:cmd is invalid") ||
+		!strings.Contains(out, `policy.write "./**" covers `+filepath.Join(cwd, "check.sh")) {
+		t.Errorf("a write over the gate command passed (%d):\n%s", code, out)
+	}
+	if code, out := validateOut(t, "job:ts"); code == 0 || !strings.Contains(out, filepath.Join(cwd, "lib", "util.ts")) {
+		t.Errorf("a write over an imported module passed (%d):\n%s", code, out)
+	}
+	if code, out := validateOut(t, "job:narrow"); code != 0 || !strings.Contains(out, "✓ job:narrow is valid") {
+		t.Errorf("a write beside the gate failed (%d):\n%s", code, out)
+	}
+}

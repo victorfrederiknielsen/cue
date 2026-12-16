@@ -13,6 +13,7 @@ import (
 
 	"github.com/victorfrederiknielsen/cue/internal/guard"
 	"github.com/victorfrederiknielsen/cue/internal/harness"
+	"github.com/victorfrederiknielsen/cue/internal/job"
 	"github.com/victorfrederiknielsen/cue/internal/paths"
 	"github.com/victorfrederiknielsen/cue/internal/proc"
 	"github.com/victorfrederiknielsen/cue/internal/protocol"
@@ -35,6 +36,9 @@ func (d *Daemon) RunNow(name string, params map[string]string, skipGate, force, 
 	}
 	if _, h := js.Holds["budget"]; h {
 		return nil, fmt.Errorf("job %s has a budget hold: %s", name, js.Holds["budget"])
+	}
+	if why := js.Conditions["lifecycle"]; why != "" {
+		return nil, fmt.Errorf("job %s is stopped by its lifecycle: %s", name, why)
 	}
 	if js.Paused && !once {
 		return nil, fmt.Errorf("job %s is paused; run it once anyway with --once, or resume it", name)
@@ -315,35 +319,76 @@ func (d *Daemon) Cancel(id string) error {
 	return nil
 }
 
-// Retry retries an item, or a run's unfinished items.
-func (d *Daemon) Retry(ref string) error {
+// Retry retries an item, or a run's unfinished items. It returns one line that says what
+// the retry did.
+func (d *Daemon) Retry(ref string) (string, error) {
+	var msg, job string
 	switch {
 	case strings.HasPrefix(ref, "item:") || strings.HasPrefix(ref, "i"):
 		id := protocol.ItemRef(ref)
+		before, err := d.Store.Item(id)
+		if err != nil {
+			return "", err
+		}
 		if err := d.Store.RetryItem(id, false); err != nil {
-			return err
+			return "", err
+		}
+		after, err := d.Store.Item(id)
+		if err != nil {
+			return "", err
+		}
+		msg, job = retryText(before, after), after.Job
+		if after.Status != store.Ready && after.Status != store.Preparing {
+			job = ""
 		}
 	case strings.HasPrefix(ref, "run:") || strings.HasPrefix(ref, "r"):
 		id := strings.TrimPrefix(ref, "run:")
+		run, err := d.Store.Run(id)
+		if err != nil {
+			return "", err
+		}
 		items, err := d.Store.RunItems(id)
 		if err != nil {
-			return err
+			return "", err
 		}
 		n := 0
 		for _, it := range items {
 			if it.Status == store.Unsure || it.Status == store.Stuck {
-				d.Store.RetryItem(it.ID, false)
-				n++
+				if d.Store.RetryItem(it.ID, false) == nil {
+					n++
+				}
 			}
 		}
 		if n == 0 {
-			return fmt.Errorf("run %s has no unsure or stuck items", id)
+			return "", fmt.Errorf("run %s has no unsure or stuck items", id)
 		}
+		msg, job = fmt.Sprintf("run:%s: %d items start again", id, n), run.Job
 	default:
-		return fmt.Errorf("retry takes item:<id> or run:<id>")
+		return "", fmt.Errorf("retry takes item:<id> or run:<id>")
+	}
+	if job != "" {
+		if _, ok := d.Job(job); !ok {
+			msg += "; job:" + job + " is not loaded, so no run starts until it loads"
+		}
 	}
 	d.poke()
-	return nil
+	return msg, nil
+}
+
+// retryText says what a retry did to one item, from the item before and after it.
+func retryText(before, after store.Item) string {
+	ref := "item:" + after.ID
+	switch {
+	case after.Status == store.Ready:
+		return ref + " is ready again"
+	case after.Status == store.Preparing:
+		return ref + " is preparing: its prepare hook runs now"
+	case before.Hook == "ended" && before.HookAttempts >= store.MaxEndedTries:
+		return "the ended hook of " + ref + " runs again; the item stays " + after.Status
+	case after.Hook == "ended":
+		return "the ended hook of " + ref + " runs first; then the item starts again"
+	}
+	return ref + " is " + after.Status
 }
 
 // Dismiss dismisses an item or an inbox row.
@@ -352,8 +397,12 @@ func (d *Daemon) Dismiss(ref string) error {
 	case strings.HasPrefix(ref, "item:"):
 		return d.Store.DismissItem(protocol.ItemRef(ref))
 	case strings.HasPrefix(ref, "run:"):
-		d.Store.DeletePendingReply(strings.TrimPrefix(ref, "run:"))
-		items, _ := d.Store.RunItems(strings.TrimPrefix(ref, "run:"))
+		id := strings.TrimPrefix(ref, "run:")
+		if _, err := d.Store.Run(id); err != nil {
+			return err
+		}
+		d.Store.DeletePendingReply(id)
+		items, _ := d.Store.RunItems(id)
 		for _, it := range items {
 			if it.Status == store.Waiting {
 				d.Store.DismissItem(it.ID)
@@ -366,7 +415,25 @@ func (d *Daemon) Dismiss(ref string) error {
 		if kind, _, ok := strings.Cut(ref, ":"); !ok || kind == "" || strings.HasPrefix(ref, "-") {
 			return fmt.Errorf("%q is not a ref, such as item:<id> or run:<id>", ref)
 		}
-		return d.Store.Dismiss(ref)
+		// The TUI sends <ref>|<detail>: the one row that it shows.
+		if strings.Contains(ref, "|") {
+			return d.Store.Dismiss(ref)
+		}
+		// A bare ref dismisses each inbox row that has it, by the same key.
+		n := 0
+		for _, r := range d.Inbox() {
+			if r.Ref != ref || r.Kind == "needs_you" || r.Kind == "unsure" || r.Kind == "stuck" {
+				continue
+			}
+			if err := d.Store.Dismiss(r.Ref + "|" + r.Detail); err != nil {
+				return err
+			}
+			n++
+		}
+		if n == 0 {
+			return fmt.Errorf("%s has no row in the inbox", ref)
+		}
+		return nil
 	}
 }
 
@@ -381,6 +448,9 @@ type RemoveResult struct {
 // and forgets its state. Its items and runs stay in the store as history, so a job file
 // with the same name starts fresh but does not repeat done work.
 func (d *Daemon) RemoveJob(name string) (RemoveResult, error) {
+	if !job.ValidName(name) {
+		return RemoveResult{}, fmt.Errorf("%q is not a valid job name", name)
+	}
 	res := RemoveResult{File: filepath.Join(paths.JobsDir(), name+".yaml")}
 	_, loaded := d.Job(name)
 	_, statErr := os.Stat(res.File)
@@ -438,7 +508,48 @@ func (d *Daemon) ClearHold(name, hold string) error {
 	if hold == "failures" {
 		d.Store.SetJobCounters(name, 0, js.FailedChecks)
 	}
+	if hold == "budget" {
+		return d.clearBudgetHold(name)
+	}
 	return d.Store.SetHold(name, hold, "")
+}
+
+// budgetClearKey is the meta key that holds the day on which a person last cleared the
+// budget hold of a job.
+func budgetClearKey(name string) string { return "budget_cleared:" + name }
+
+// clearBudgetHold clears the budget hold of a job by hand, when it has one. The clear lasts
+// for the rest of the local day: checkBudget does not set the hold again on that day.
+func (d *Daemon) clearBudgetHold(name string) error {
+	js, err := d.Store.Job(name)
+	if err != nil {
+		return err
+	}
+	if _, held := js.Holds["budget"]; !held {
+		return nil
+	}
+	if err := d.Store.SetMeta(budgetClearKey(name), store.Today()); err != nil {
+		return err
+	}
+	return d.Store.SetHold(name, "budget", "")
+}
+
+// checkBudget sets the budget hold of a job whose spend today reached its limit.daily_cost,
+// unless a person cleared the hold today.
+func (d *Daemon) checkBudget(name string, j *job.Job) {
+	if j == nil || j.Limit.DailyCost <= 0 || d.Store.CostToday(name) < j.Limit.DailyCost {
+		return
+	}
+	if d.Store.GetMeta(budgetClearKey(name)) == store.Today() {
+		return
+	}
+	js, err := d.Store.Job(name)
+	if err != nil {
+		return
+	}
+	if _, held := js.Holds["budget"]; !held {
+		d.Store.SetHold(name, "budget", fmt.Sprintf("daily_cost $%.2f reached on %s", j.Limit.DailyCost, store.Today()))
+	}
 }
 
 // BudgetRelease is the answer of ReleaseBudgetHold.

@@ -42,6 +42,17 @@ func textOf(n *yaml.Node) (string, error) {
 	if n.Tag != "!!str" {
 		return n.Value, nil
 	}
+	// An entry that keepQuotes marked keeps the quotes that the file gave it.
+	switch {
+	case n.Style&yaml.DoubleQuotedStyle != 0:
+		if q := strconv.Quote(n.Value); readsBack(q, n.Value) {
+			return q, nil
+		}
+	case n.Style&yaml.SingleQuotedStyle != 0:
+		if q := "'" + strings.ReplaceAll(n.Value, "'", "''") + "'"; readsBack(q, n.Value) {
+			return q, nil
+		}
+	}
 	s, err := StringScalar(n.Value)
 	if err != nil {
 		return "", err
@@ -273,6 +284,7 @@ func (d *doc) replaceNode(k, val, n *yaml.Node) ([]byte, error) {
 	}
 	keyIdx := k.Line - 1
 	keyIndent := k.Column - 1
+	keepQuotes(val, n)
 	switch {
 	case val.Kind == yaml.ScalarNode && val.Tag == "!!null":
 		_, empty, err := d.valueSpan(k, val)
@@ -328,6 +340,32 @@ func (d *doc) replaceNode(k, val, n *yaml.Node) ([]byte, error) {
 		return nil, err
 	}
 	return d.join(d.spliceLines(keyIdx+1, last, d.eolLines(body, last == len(d.lines)-1))), nil
+}
+
+// keepQuotes gives each string entry of the new list n the quote style of the same entry in the
+// old list old, so that a save keeps the quotes of the entries that it does not change. In a
+// mapping it does the same for each list under the same key.
+func keepQuotes(old, n *yaml.Node) {
+	switch {
+	case old.Kind == yaml.SequenceNode && n.Kind == yaml.SequenceNode:
+		style := map[string]yaml.Style{}
+		for _, c := range old.Content {
+			if c.Kind == yaml.ScalarNode && c.Tag == "!!str" && c.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) != 0 {
+				style[c.Value] = c.Style & (yaml.DoubleQuotedStyle | yaml.SingleQuotedStyle)
+			}
+		}
+		for _, c := range n.Content {
+			if st, ok := style[c.Value]; ok && c.Kind == yaml.ScalarNode && c.Tag == "!!str" && c.Style == 0 {
+				c.Style = st
+			}
+		}
+	case old.Kind == yaml.MappingNode && n.Kind == yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if _, ov := find(old, n.Content[i].Value); ov != nil {
+				keepQuotes(ov, n.Content[i+1])
+			}
+		}
+	}
 }
 
 func kindName(k yaml.Kind) string {

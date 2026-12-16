@@ -1,4 +1,4 @@
-// cue gate kit 12: the output of a run, for a gate that commits the files that a run wrote.
+// cue gate kit 13: the output of a run, for a gate that commits the files that a run wrote.
 // Imports only node: modules, types from ./gate.ts, and HELPER, remoteOf, and CUE_IDENTITY from ./github.ts.
 // `cue gate init` writes this file to <gate dir>/.cue/output.ts. Do not edit it.
 // A gate imports it only when it commits a run's files:  import { checkRunTree, commitRunTree } from "./.cue/output.ts"
@@ -7,7 +7,10 @@
 // the run's folder and never writes to it, and it never runs git there. Two rules have no off
 // switch: a run may not change git metadata (.git, .gitattributes, .gitmodules), and every
 // changed file is scanned for lines that look like a secret. A gate can add to both.
-import { lstat, mkdir, readdir, readFile, readlink, rm, writeFile } from "node:fs/promises";
+// The kit opens each file of the run once, without following a symlink, and refuses a file
+// with more than one link. applyChange writes the bytes that refuse scanned.
+import { constants } from "node:fs";
+import { lstat, mkdir, open, readdir, readFile, readlink, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Sh } from "./gate.ts";
 import { CUE_IDENTITY, HELPER, remoteOf } from "./github.ts";
@@ -75,7 +78,7 @@ function resolvePolicy(p: TreePolicy = {}): Resolved {
 // ------------------------------------------------------------------ the refusal
 
 export type Rule =
-  | "not-a-folder" | "walk-limit" | "control-name" | "special-file"
+  | "not-a-folder" | "walk-limit" | "control-name" | "special-file" | "hard-link"
   | "symlink" | "forbidden-path" | "too-many-files" | "file-too-large"
   | "change-too-large" | "not-text" | "secret";
 
@@ -121,6 +124,7 @@ const FIX = {
   symlink: "Use a regular file. Do not add or change a symlink.",
   rename: "Rename the file.",
   special: "Remove the file.",
+  hardLink: "Write a new file. Do not add a hard link.",
   walk: "Remove generated files, such as node_modules.",
   folder: "Do not remove or replace the folder.",
 };
@@ -150,8 +154,11 @@ export async function walk(root: string, links: Map<string, string> = new Map(),
       if (CONTROL.test(e.name)) throw new RefusedError(refusal("control-name", "the name has a control character", FIX.rename, r));
       const abs = join(dir, e.name);
       if (e.isDirectory()) await visit(abs, r);
-      else if (e.isFile()) files.set(r, abs);
-      else if (e.isSymbolicLink()) links.set(r, await readlink(abs));
+      else if (e.isFile()) {
+        const st = await lstat(abs);
+        if (st.nlink > 1) throw new RefusedError(refusal("hard-link", `the file has ${st.nlink} links`, FIX.hardLink, r));
+        files.set(r, abs);
+      } else if (e.isSymbolicLink()) links.set(r, await readlink(abs));
       else throw new RefusedError(refusal("special-file", "it is not a regular file", FIX.special, r));
     }
   };
@@ -159,6 +166,42 @@ export async function walk(root: string, links: Map<string, string> = new Map(),
   if (!st?.isDirectory()) throw new RefusedError(refusal("not-a-folder", `${label} is missing or not a folder`, FIX.folder));
   await visit(root, "");
   return files;
+}
+
+/** The content of each run file that the kit read, by the files map of walk and then by path. */
+const contents = new WeakMap<Map<string, string>, Map<string, Buffer>>();
+
+/**
+ * Returns the content of the run's file rel from the files map of walk. It reads each file once:
+ * it opens the path with O_NOFOLLOW and O_NONBLOCK, and checks through the open descriptor that
+ * the file is regular and has one link. Throws a RefusedError otherwise. keep stores the
+ * content for the next call.
+ */
+async function runFile(files: Map<string, string>, rel: string, keep = true): Promise<Buffer> {
+  const known = contents.get(files)?.get(rel);
+  if (known) return known;
+  const abs = files.get(rel);
+  if (abs === undefined) throw new Error(`${rel} is not a file of the run`);
+  let fh;
+  try {
+    fh = await open(abs, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (e) {
+    if ((e as { code?: string }).code === "ELOOP") throw new RefusedError(refusal("symlink", "it is a symlink", FIX.symlink, rel));
+    throw e;
+  }
+  try {
+    const st = await fh.stat();
+    if (!st.isFile()) throw new RefusedError(refusal("special-file", "it is not a regular file", FIX.special, rel));
+    if (st.nlink > 1) throw new RefusedError(refusal("hard-link", `the file has ${st.nlink} links`, FIX.hardLink, rel));
+    const buf = await fh.readFile();
+    if (keep) {
+      if (!contents.has(files)) contents.set(files, new Map());
+      contents.get(files)!.set(rel, buf);
+    }
+    return buf;
+  } finally {
+    await fh.close();
+  }
 }
 
 /**
@@ -189,20 +232,26 @@ async function linkedParent(root: string, path: string): Promise<string | null> 
 /**
  * Compares the run's files with the clone's tracked files at its checked-out commit. kept
  * holds the unchanged symlinks; they are not deleted. Throws a RefusedError for a file below a
- * symlink of the clone, and for a file that replaces one.
+ * symlink of the clone, for a file that replaces one, and for a tracked run file that is no
+ * longer a regular file with one link.
  */
 export async function diffTrees(sh: Sh, clone: string, files: Map<string, string>, kept: Set<string> = new Set()): Promise<Change> {
   const tracked = new Set((await sh`git -C ${clone} ls-files -z`).stdout.split("\0").filter(Boolean));
   const changed: string[] = [], newFiles: string[] = [];
-  for (const [rel, abs] of files) {
+  for (const rel of files.keys()) {
     // Never read or write through a symlink in the clone.
     const parent = await linkedParent(clone, rel);
     if (parent) throw new RefusedError(refusal("symlink", `it is below ${parent}, a symlink at the start commit`, FIX.symlink, rel));
     if ((await lstat(join(clone, rel)).catch(() => null))?.isSymbolicLink())
       throw new RefusedError(refusal("symlink", "it replaces a symlink", FIX.symlink, rel));
     if (!tracked.has(rel)) { newFiles.push(rel); continue; }
-    const [a, b] = await Promise.all([readFile(abs), readFile(join(clone, rel))]);
-    if (!a.equals(b)) changed.push(rel);
+    // Only a changed file keeps its content: refuse scans it, and applyChange writes it.
+    const [a, b] = await Promise.all([runFile(files, rel, false), readFile(join(clone, rel))]);
+    if (!a.equals(b)) {
+      changed.push(rel);
+      if (!contents.has(files)) contents.set(files, new Map());
+      contents.get(files)!.set(rel, a);
+    }
   }
   const deleted = [...tracked].filter(p => !files.has(p) && !kept.has(p));
   // New files that the repository's .gitignore (at the commit, not the run's copy) ignores, such as bin/.
@@ -235,7 +284,13 @@ export async function refuse(ch: Change, files: Map<string, string>, base: (p: s
   }
   let total = 0;
   for (const p of [...ch.changed, ...ch.added]) {
-    const buf = await readFile(files.get(p)!);
+    let buf: Buffer;
+    try {
+      buf = await runFile(files, p);
+    } catch (e) {
+      if (e instanceof RefusedError) return e.refusal;
+      throw e;
+    }
     if (buf.length > pol.limits.file)
       return refusal("file-too-large", `the file is ${buf.length} bytes; the limit is ${pol.limits.file}`, `Make the file smaller than ${pol.limits.file} bytes, or remove it.`, p);
     total += buf.length;
@@ -283,7 +338,7 @@ export async function checkRunTree(o: {
 export async function applyChange(sh: Sh, c: string, files: Map<string, string>, ch: { changed: string[]; added: string[]; deleted: string[] }): Promise<void> {
   for (const p of [...ch.changed, ...ch.added]) {
     await mkdir(dirname(join(c, p)), { recursive: true });
-    await writeFile(join(c, p), await readFile(files.get(p)!));
+    await writeFile(join(c, p), await runFile(files, p));
   }
   if (ch.deleted.length) await sh`git -C ${c} rm --quiet -- ${ch.deleted}`;
 }

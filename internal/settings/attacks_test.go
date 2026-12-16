@@ -755,3 +755,22 @@ func TestAttackLifecycleKeys(t *testing.T) {
 		}
 	}
 }
+
+// The Settings screen refuses a cron that never fires or fires more often than every 30s, as
+// the job loader does.
+func TestParseCronBounds(t *testing.T) {
+	r, ok := Lookup(LevelJob, "trigger.cron")
+	if !ok {
+		t.Fatal("no trigger.cron row")
+	}
+	for _, in := range []string{"0 0 30 2 *", "@every 1s", "nonsense"} {
+		if _, err := Parse(r, in); err == nil {
+			t.Errorf("Parse(%q) passes", in)
+		}
+	}
+	for _, in := range []string{"0 9 * * 1-5", "@daily", "@every 5m"} {
+		if _, err := Parse(r, in); err != nil {
+			t.Errorf("Parse(%q): %v", in, err)
+		}
+	}
+}

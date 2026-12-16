@@ -23,7 +23,8 @@ var systemSockets = []string{"/run/dbus/system_bus_socket", "/run/docker.sock", 
 // the run: the user's runtime folder (the session bus and the systemd user manager), the
 // file that SSH_AUTH_SOCK names, the control socket, and the sockets in /tmp
 // (tmpSockets). A hidden file gives ENOENT or
-// ECONNREFUSED on connect (docs/specs/cue-7.4/spike.md, Q1 to Q4).
+// ECONNREFUSED on connect (docs/specs/cue-7.4/spike.md, Q1 to Q4). The guard socket is
+// next to the run folder, in the state folder that denyRead hides (protocol.GuardSock).
 func platformSandbox(sandbox map[string]any, pol job.Policy, runDir string) {
 	network := sandbox["network"].(map[string]any)
 	delete(network, "allowUnixSockets")

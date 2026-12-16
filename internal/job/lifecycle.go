@@ -209,11 +209,11 @@ func (lim *LifecycleLimit) validate() []string {
 	if lim.Timeout < 0 {
 		p = append(p, "limit.timeout must not be negative")
 	}
-	if lim.MaxCost < 0 {
-		p = append(p, "limit.max_cost must not be negative")
+	if !ValidDollars(lim.MaxCost) {
+		p = append(p, "limit.max_cost must be a number of dollars, 0 or more")
 	}
-	if lim.DailyCost < 0 {
-		p = append(p, "limit.daily_cost must not be negative")
+	if !ValidDollars(lim.DailyCost) {
+		p = append(p, "limit.daily_cost must be a number of dollars, 0 or more")
 	}
 	switch lim.Priority {
 	case "", "high", "normal", "low":

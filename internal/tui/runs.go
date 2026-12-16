@@ -261,6 +261,9 @@ func (m model) viewRuns() string {
 	if m.filter != "" {
 		b.WriteString("  " + m.filterTag())
 	}
+	if len(m.data.runs) >= topRunsLimit {
+		b.WriteString(newestNote(topRunsLimit, "runs"))
+	}
 	b.WriteString("\n\n")
 	rs := m.runList()
 	if len(rs) == 0 {

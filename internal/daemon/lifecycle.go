@@ -354,7 +354,7 @@ func (d *Daemon) resumeJob(n, marker string, overBudget bool) JobResult {
 		return r
 	}
 	if overBudget && js.Holds["budget"] != "" {
-		if err := d.Store.SetHold(n, "budget", ""); err != nil {
+		if err := d.clearBudgetHold(n); err != nil {
 			return fail(err)
 		}
 		if js, err = d.Store.Job(n); err != nil {

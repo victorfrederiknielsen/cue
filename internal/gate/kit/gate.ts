@@ -1,4 +1,4 @@
-// cue gate kit 12, protocol version 2. No dependencies, Node 22.18 or later.
+// cue gate kit 13, protocol version 2. No dependencies, Node 22.18 or later.
 // `cue gate init` writes this file to <gate dir>/.cue/gate.ts, and github.ts (git and GitHub,
 // for a gate that needs them) and output.ts (a run's files, for a gate that commits them) next to it.
 // Do not edit them.
@@ -15,7 +15,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 
-export const KIT = 12;
+export const KIT = 13;
 
 // ------------------------------------------------------------------ types
 

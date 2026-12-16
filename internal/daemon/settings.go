@@ -58,9 +58,16 @@ func (d *Daemon) announce(m map[string]string) {
 	}
 }
 
-// loadStartConfig reads config.yaml at start and records its state.
+// loadStartConfig reads config.yaml at start and records its state. It logs an error and
+// each warning, as a reload does. On an error the daemon runs on the defaults.
 func (d *Daemon) loadStartConfig() {
-	c, _, err := config.LoadChecked()
+	c, warns, err := config.LoadChecked()
+	if err != nil {
+		d.logf("config.yaml is not loaded: %v; cue runs on the defaults", err)
+	}
+	for _, w := range warns {
+		d.logf("config.yaml: %s", w)
+	}
 	d.setCfg(c)
 	mt := configMtime()
 	d.mu.Lock()

@@ -99,6 +99,9 @@ type Change struct {
 	// Confirm is the name that the user typed for a change that widens a run. Save writes a
 	// widening change only when it is exactly Widening.Expect.
 	Confirm string
+	// Restore is set on an undo: the bytes that the edited file had before the change. Save
+	// writes them in place of the edit, after the same hash, load, and widen checks.
+	Restore []byte
 }
 
 // Result says what a save wrote.
@@ -827,9 +830,12 @@ func (s *Store) saveGlobal(c Change, dry bool) (Result, error) {
 		return Result{}, ErrConflict
 	}
 	var out []byte
-	if c.Clear || c.Value.Clear {
+	switch {
+	case c.Restore != nil:
+		out = c.Restore
+	case c.Clear || c.Value.Clear:
 		out, err = Clear(raw, row.Path())
-	} else {
+	default:
 		out, err = Set(raw, row.Path(), c.Value.Scalar)
 	}
 	if err != nil {
@@ -853,6 +859,9 @@ func (s *Store) saveGlobal(c Change, dry bool) (Result, error) {
 	_ = yaml.Unmarshal(raw, &oldMap)
 	if u := undoChange(row, []edit{{path: row.Path()}}, oldMap, nil); u != nil {
 		u.Level, u.Hash, u.Hashes = LevelGlobal, res.Hash, map[string]string{path: res.Hash}
+		if !missing {
+			u.Restore = raw
+		}
 		res.Undo = u
 	}
 	s.announce(file, out)
@@ -924,8 +933,10 @@ func (s *Store) saveJob(c Change, dry bool) (Result, *Widening, error) {
 	res := Result{File: filepath.Base(t.First()), Key: c.Key}
 	restore := func() string { return "" }
 	if t.Source == "" {
-		if newYAML, err = applyYAML(oldYAML, es); err != nil {
-			return Result{}, nil, err
+		if newYAML = c.Restore; newYAML == nil {
+			if newYAML, err = applyYAML(oldYAML, es); err != nil {
+				return Result{}, nil, err
+			}
 		}
 		if newJob, err = job.LoadBytesIn(file, newYAML, lc); err != nil {
 			return Result{}, nil, err
@@ -937,8 +948,10 @@ func (s *Store) saveJob(c Change, dry bool) (Result, *Widening, error) {
 		if oldJTS, err = ParseJobTS(srcRaw); err != nil {
 			return Result{}, nil, fmt.Errorf("%w: %s", ErrSetInCode, filepath.Base(t.Source))
 		}
-		if newSrc, err = applySource(srcRaw, es); err != nil {
-			return Result{}, nil, err
+		if newSrc = c.Restore; newSrc == nil {
+			if newSrc, err = applySource(srcRaw, es); err != nil {
+				return Result{}, nil, err
+			}
 		}
 		// The expected job is the old file with the edits, loaded. The widening is its difference
 		// from the old job, and the render must equal it.
@@ -1016,8 +1029,10 @@ func (s *Store) saveJob(c Change, dry bool) (Result, *Widening, error) {
 		for _, f := range yamlFiles {
 			u.Hashes[f] = lifecycleinstall.HashHex(newYAML)
 		}
+		u.Restore = oldYAML
 		if t.Source != "" {
 			u.Hashes[t.Source] = lifecycleinstall.HashHex(newSrc)
+			u.Restore = raw[t.Source]
 		}
 		res.Undo = u
 	}
@@ -1061,9 +1076,11 @@ func (s *Store) saveLifecycle(c Change, dry bool) (Result, *Widening, error) {
 	if err != nil {
 		return Result{}, nil, err
 	}
-	out, err := applyYAML(old, es)
-	if err != nil {
-		return Result{}, nil, err
+	out := c.Restore
+	if out == nil {
+		if out, err = applyYAML(old, es); err != nil {
+			return Result{}, nil, err
+		}
 	}
 	if out, err = fixLifecycleVersion(out); err != nil {
 		return Result{}, nil, err
@@ -1117,6 +1134,7 @@ func (s *Store) saveLifecycle(c Change, dry bool) (Result, *Widening, error) {
 		for _, f := range files {
 			u.Hashes[f] = res.Hash
 		}
+		u.Restore = old
 		res.Undo = u
 	}
 	s.announce(file, out)

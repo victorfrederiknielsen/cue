@@ -40,7 +40,7 @@
       "type": "object", "additionalProperties": false,
       "properties": {
         "every": { "type": "string", "description": "Such as 3m. At least 30s." },
-        "cron": { "type": "string", "description": "Five-field cron, such as 0 7 * * 1-5." },
+        "cron": { "type": "string", "description": "Five-field cron, such as 0 7 * * 1-5, or a descriptor: @hourly, @daily, @weekly, @monthly, @yearly, or @every 5m (at least 30s). An optional CRON_TZ=<zone> prefix sets the time zone. A cron that never fires is refused." },
         "webhook": {
           "type": "object", "additionalProperties": false, "required": ["secret", "signature"],
           "description": "Start the job from POST /hooks/<job> on the webhook listener (webhooks.listen in config.yaml).",
@@ -64,16 +64,16 @@
         "env": { "type": "array", "items": { "type": "string" }, "description": "Secrets for the hooks, by name; the sources are in config.yaml." },
         "hosts": { "type": "array", "items": { "type": "string" }, "description": "The hosts that the gate's hooks send to. Declared, not enforced: cue validate prints them." },
         "hook_timeout": { "type": "string", "description": "The limit of one prepare or ended call. Default 10m." },
-        "command": { "type": "array", "items": { "type": "string" } },
+        "command": { "type": "array", "items": { "type": "string" }, "prefixItems": [{ "minLength": 1 }] },
         "model": { "type": "string" },
         "prompt": { "type": "string" },
-        "tools": { "type": "array", "items": { "type": "string" } },
+        "tools": { "type": "array", "items": { "enum": ["Read", "Grep", "Glob"] }, "description": "The read-only tools of a model gate. They read files below cwd." },
         "max_turns": { "type": "integer" },
         "timeout": { "type": "string" }
       }
     },
     "harness": { "enum": ["claude-code", "exec"] },
-    "command": { "type": "array", "items": { "type": "string" }, "description": "For harness exec." },
+    "command": { "type": "array", "items": { "type": "string" }, "prefixItems": [{ "minLength": 1 }], "description": "For harness exec. The first word names the program." },
     "model": { "type": "string" },
     "permission": { "enum": ["auto", "ask", "plan", "dontAsk"] },
     "plugins": {
@@ -122,7 +122,7 @@
           "type": "object", "additionalProperties": false,
           "description": "Lets a run execute one script, out/spikes/<n>/run.sh, in the sandbox.",
           "properties": {
-            "timeout": { "type": "string", "description": "Time limit of one spike. Default 5m, at most 10m." },
+            "timeout": { "type": "string", "description": "Time limit of one spike. Default 5m, at most 9m30s." },
             "max": { "type": "integer", "minimum": 0, "maximum": 10, "description": "Most spikes in one run. Default 3." }
           }
         },
@@ -135,23 +135,24 @@
             "max": { "type": "integer", "minimum": 0, "maximum": 10, "description": "Most calls in one run. Default 4." }
           }
         },
-        "system_tls": { "type": "boolean", "description": "macOS: open the trust service (trustd) to the sandbox, so Go tools such as gh can verify TLS certificates. Weakens network isolation." }
+        "system_tls": { "type": "boolean", "description": "macOS: open the trust service (trustd) to the sandbox, so Go tools such as gh can verify TLS certificates. Weakens network isolation." },
+        "write_instructions": { "type": "array", "items": { "enum": ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude"] }, "description": "Agent instruction files that a run may write where policy.write or an item out folder allows it. Without this, a run never writes them. .claude/settings.json and .claude/settings.local.json stay never writable." }
       }
     },
     "limit": {
       "type": "object", "additionalProperties": false,
       "properties": {
         "key": { "type": "string" },
-        "max_runs": { "type": "integer" },
-        "max_items": { "type": "integer" },
-        "max_attempts": { "type": "integer" },
-        "max_requeues": { "type": "integer" },
+        "max_runs": { "type": "integer", "minimum": 0 },
+        "max_items": { "type": "integer", "minimum": 0 },
+        "max_attempts": { "type": "integer", "minimum": 0 },
+        "max_requeues": { "type": "integer", "minimum": 0 },
         "max_revisions": { "type": "integer", "minimum": 0, "maximum": 10, "default": 3, "description": "Most requests for a revision that cue starts for one item. 0 turns revisions off." },
         "unreported": { "enum": ["ready", "done"] },
         "waiting_ttl": { "type": "string" },
         "timeout": { "type": "string" },
-        "max_cost": { "type": "number" },
-        "daily_cost": { "type": "number" },
+        "max_cost": { "type": "number", "minimum": 0 },
+        "daily_cost": { "type": "number", "minimum": 0 },
         "priority": { "enum": ["high", "normal", "low"], "default": "normal", "description": "Order of the job's runs in the queue." },
         "max_queue": { "type": "integer", "minimum": 1, "default": 50, "description": "Most ready items the job keeps. A full queue skips the gate check." },
         "counters": {

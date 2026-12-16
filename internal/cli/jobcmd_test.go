@@ -86,13 +86,43 @@ func TestJobRenderWritesTheJobFile(t *testing.T) {
 	}
 }
 
+// renderedOld is a job file that an earlier render wrote: it has the render header.
+const renderedOld = "# source x.job.ts sha256:00\nversion: 1\n"
+
+// A render does not replace a job file that a person wrote, and runs no source code for it.
+// --replace replaces it.
+func TestJobRenderKeepsAHandWrittenJobFile(t *testing.T) {
+	needNodeForRender(t)
+	dir := jobsHome(t, map[string]string{"x.job.ts": cliSource, "x.yaml": "version: 1\n# mine\n"})
+	var code int
+	stderr := grabStderr(t, func() { code = cmdJob([]string{"render", filepath.Join(dir, "x.job.ts")}) })
+	if code == 0 || !strings.Contains(stderr, "has no render header, so a person wrote it") || !strings.Contains(stderr, "--replace") {
+		t.Fatalf("exit code %d, stderr:\n%s", code, stderr)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != "version: 1\n# mine\n" {
+		t.Fatalf("the job file changed:\n%s", b)
+	}
+	grab(t, func() { code = cmdJob([]string{"render", filepath.Join(dir, "x.job.ts"), "--replace"}) })
+	if code != 0 {
+		t.Fatalf("--replace: exit code %d", code)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); !strings.HasPrefix(string(b), "# source x.job.ts sha256:") {
+		t.Fatalf("--replace did not write the job file:\n%s", b)
+	}
+	// A rendered job file is replaced with no flag.
+	grab(t, func() { code = cmdJob([]string{"render", filepath.Join(dir, "x.job.ts")}) })
+	if code != 0 {
+		t.Fatalf("a second render: exit code %d", code)
+	}
+}
+
 func TestJobRenderKeepsTheOldFileOnFailure(t *testing.T) {
 	needNodeForRender(t)
-	dir := jobsHome(t, map[string]string{"x.job.ts": "export default { version: 1, bogus: 1 };\n", "x.yaml": "version: 1\n"})
+	dir := jobsHome(t, map[string]string{"x.job.ts": "export default { version: 1, bogus: 1 };\n", "x.yaml": renderedOld})
 	if code := cmdJob([]string{"render", filepath.Join(dir, "x.job.ts")}); code == 0 {
 		t.Fatal("a bad source rendered")
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != "version: 1\n" {
+	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != renderedOld {
 		t.Fatalf("the job file changed:\n%s", b)
 	}
 }
@@ -199,7 +229,7 @@ func TestJobRenderCardSurvivesAGateThatIsNotDescribed(t *testing.T) {
 // A vars value of the wrong type names the source, the key, and the fix, and keeps the old job file.
 func TestJobRenderRefusesATypedVarsError(t *testing.T) {
 	needNodeForRender(t)
-	dir := typedJobsHome(t, "3", map[string]string{"x.yaml": "version: 1\n"})
+	dir := typedJobsHome(t, "3", map[string]string{"x.yaml": renderedOld})
 	var code int
 	stderr := grabStderr(t, func() { code = cmdJob([]string{"render", filepath.Join(dir, "x.job.ts")}) })
 	if code == 0 {
@@ -208,7 +238,7 @@ func TestJobRenderRefusesATypedVarsError(t *testing.T) {
 	if !strings.Contains(stderr, "x.job.ts: vars.repo: expected a string, got 3. Fix the value in vars.value.") {
 		t.Fatalf("stderr:\n%s", stderr)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != "version: 1\n" {
+	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != renderedOld {
 		t.Fatalf("the job file changed:\n%s", b)
 	}
 }

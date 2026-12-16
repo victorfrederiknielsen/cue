@@ -36,8 +36,11 @@ type Spec struct {
 	// to their out folders, and reads nothing else in cue's state folder.
 	CueHome string `json:"cue_home,omitempty"`
 	// CueConfig is cue's config folder: a run never writes there and never reads daemon.env.
-	CueConfig   string      `json:"cue_config,omitempty"`
-	ItemDirs    []string    `json:"item_dirs,omitempty"`
+	CueConfig string   `json:"cue_config,omitempty"`
+	ItemDirs  []string `json:"item_dirs,omitempty"`
+	// GateFiles go to the guard: the gate files of the loaded jobs and what they load. A
+	// run never writes them.
+	GateFiles   []string    `json:"gate_files,omitempty"`
 	Items       []InputItem `json:"items"`
 	Interactive bool        `json:"interactive"`
 	// ContextStdin tells the shim to build <run dir>/context.md from the context fields of
@@ -97,6 +100,17 @@ const (
 	// EContext records one context file of the first message: the item, the field, the byte
 	// count, the sha256, and the status. It never holds file text.
 	EContext = "context"
+)
+
+// Reasons of an exit record when the harness process did not start. The other reasons are
+// canceled, timeout, and probe.
+const (
+	// ExitStart: the shim could not start the process, for a cause of its own.
+	ExitStart = "start"
+	// ExitCwd: the working folder of the run does not exist or is not a folder.
+	ExitCwd = "cwd"
+	// ExitCommand: the program in Argv[0] is not found or cannot run.
+	ExitCommand = "command"
 )
 
 // The limits of `cue report progress`: the length of one text in characters, and the
@@ -185,10 +199,14 @@ func JournalFile(dir string) string { return filepath.Join(dir, "journal.jsonl")
 func EventsFile(dir string) string  { return filepath.Join(dir, "events.jsonl") }
 func StderrFile(dir string) string  { return filepath.Join(dir, "stderr.log") }
 func ReportSock(dir string) string  { return filepath.Join(dir, "report.sock") }
-func GuardSock(dir string) string   { return filepath.Join(dir, "guard.sock") }
 func Settings(dir string) string    { return filepath.Join(dir, "settings.json") }
 func MCPConfig(dir string) string   { return filepath.Join(dir, "mcp.json") }
 func ShimLog(dir string) string     { return filepath.Join(dir, "shim.log") }
+
+// GuardSock is the guard socket of a run: <run dir>.guard.sock, next to the run directory
+// and not in it. The sandbox lets a run read its own directory and hides the rest of the
+// state folder, so no command of the run can reach the guard socket.
+func GuardSock(dir string) string { return filepath.Clean(dir) + ".guard.sock" }
 
 // WriteJSON writes v to path atomically.
 func WriteJSON(path string, v any, mode os.FileMode) error {
@@ -237,7 +255,9 @@ func Call(sock string, req Request, timeout time.Duration) (Response, error) {
 	return resp, nil
 }
 
-// ReadJournal reads entries with a sequence number above after.
+// ReadJournal reads entries with a sequence number above after. A line that does not
+// parse is skipped when the next entry has the next sequence number, because then the
+// line held no entry. Otherwise the line was a torn entry, and reading stops there.
 func ReadJournal(dir string, after int64) ([]Entry, error) {
 	f, err := os.Open(JournalFile(dir))
 	if err != nil {
@@ -248,6 +268,8 @@ func ReadJournal(dir string, after int64) ([]Entry, error) {
 	}
 	defer f.Close()
 	var out []Entry
+	var last int64 // the sequence number of the last entry read
+	bad := false   // the line before this entry did not parse
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1024*1024), 16*1024*1024)
 	for sc.Scan() {
@@ -257,9 +279,15 @@ func ReadJournal(dir string, after int64) ([]Entry, error) {
 		}
 		var e Entry
 		if err := json.Unmarshal([]byte(line), &e); err != nil {
-			// A torn last line from a crash; the shim rewrites nothing, so stop here.
+			bad = true
+			continue
+		}
+		if bad && e.Seq != last+1 {
+			// The bad line was an entry, so the daemon must not read past it: the run
+			// then ends as after a crash of the shim.
 			break
 		}
+		bad, last = false, e.Seq
 		if e.Seq > after {
 			out = append(out, e)
 		}

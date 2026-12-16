@@ -142,3 +142,28 @@ func TestSecretsForOneName(t *testing.T) {
 		t.Fatalf("a secret the job does not name: %d %v", code, out)
 	}
 }
+
+// A grant's error reaches the agent: it does not hold the stderr of the secret command,
+// which goes to the daemon log.
+func TestSecretsForAGrantKeepsStderrInTheLog(t *testing.T) {
+	buf := &syncBuffer{}
+	j := testJob("j", 1, 50, "normal")
+	j.Policy.Env = []string{"BAD"}
+	bad := config.SecretSource{Command: []string{"/bin/sh", "-c", `echo MARKER-ERR >&2; exit 1`}}
+	d := testDaemon(t, config.Config{Secrets: map[string]config.SecretSource{"BAD": bad}}, j)
+	d.Log = log.New(buf, "", 0)
+	d.Env = []string{"PATH=/usr/bin:/bin"}
+	if err := d.Store.Tx(func(tx *sql.Tx) error {
+		return store.InsertRun(tx, store.Run{ID: "r1", Job: "j", Key: "k", Kind: store.KindRun})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	d.secretsFor(w, "r1", "BAD")
+	if w.Code != 400 || strings.Contains(w.Body.String(), "MARKER") || !strings.Contains(w.Body.String(), "daemon log") {
+		t.Fatalf("response %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(buf.String(), "MARKER-ERR") {
+		t.Fatalf("the daemon log lacks the error: %q", buf.String())
+	}
+}

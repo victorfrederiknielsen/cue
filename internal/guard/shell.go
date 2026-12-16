@@ -27,26 +27,42 @@ var allowedVars = map[string]bool{"CUE_INPUT": true, "CUE_RUN_ID": true, "CUE_JO
 // SplitCommand splits a command line on ;, &&, ||, |, & and newlines, and parses each
 // part into words the way the shell would. It skips comments, and refuses command
 // substitution, subshells, heredocs, process substitution, variable expansion other
-// than allowedVars, and assignments in front of a command.
+// than allowedVars, $'...' and $"..." quoting, and assignments in front of a command. It
+// also refuses each expansion of bash and zsh that would change a word after the guard
+// checks it (expansionError): globs, brace lists, a tilde other than ~/, and zsh's =cmd
+// and <n-m>.
 func SplitCommand(cmd string) ([]Segment, error) {
 	var segs []Segment
 	var words []string
 	var redirects []Redirect
-	var cur strings.Builder
+	// cur holds the word as the command gets it. bare holds the same word with each
+	// quoted or escaped rune as 0, so that only the unquoted runes can be expansions.
+	var cur, bare strings.Builder
 	inWord := false
 	expectRedirect := false
 	redirectWrite := false
 	start := 0
+	quoted := func(s string) {
+		cur.WriteString(s)
+		for range s {
+			bare.WriteByte(0)
+		}
+	}
 
 	flushWord := func() error {
 		if !inWord {
 			return nil
 		}
-		w := cur.String()
+		w, b := cur.String(), bare.String()
 		cur.Reset()
+		bare.Reset()
 		inWord = false
+		if err := expansionError(w, b); err != nil {
+			return err
+		}
 		if expectRedirect {
-			if w == "" || strings.ContainsAny(w, "$*?[") || strings.HasPrefix(w, "~") && !strings.HasPrefix(w, "~/") {
+			if w == "" || strings.ContainsAny(w, "$*?[") || strings.HasPrefix(w, "~") && !strings.HasPrefix(w, "~/") ||
+				strings.HasPrefix(b, "!") {
 				return errors.New("redirect target " + w + " is refused: use a plain path")
 			}
 			redirects = append(redirects, Redirect{Target: w, Write: redirectWrite})
@@ -79,7 +95,11 @@ func SplitCommand(cmd string) ([]Segment, error) {
 	rs := []rune(cmd)
 	byteAt := func(i int) int { return len(string(rs[:i])) }
 	// variable checks $NAME at rs[i] (rs[i] == '$') and returns the index of its last rune.
-	variable := func(i int) (int, error) {
+	// inDQ is true inside double quotes. A $ that starts no name is a literal only before a
+	// blank, the end of the command, an operator, or the closing double quote; every other
+	// rune after it is refused, because bash or zsh reads it as an expansion: $'...',
+	// $"...", $[...], and zsh's $~name, $=name, $^name, and $+name.
+	variable := func(i int, inDQ bool) (int, error) {
 		if i+1 >= len(rs) {
 			return i, nil // a lone $ is a literal
 		}
@@ -99,7 +119,13 @@ func SplitCommand(cmd string) ([]Segment, error) {
 			if strings.ContainsRune("?#@*!$-0123456789", n) {
 				return 0, errors.New("special parameter $" + string(n) + " is refused")
 			}
-			return i, nil
+			if !inDQ && (n == '\'' || n == '"') {
+				return 0, errors.New("$" + string(n) + "..." + string(n) + " quoting is refused: use plain quotes")
+			}
+			if n == ' ' || n == '\t' || n == '\n' || inDQ && n == '"' || !inDQ && strings.ContainsRune(";&|<>", n) {
+				return i, nil
+			}
+			return 0, errors.New("$" + string(n) + " is refused: a $ must start an allowed variable or stand alone")
 		}
 		if !allowedVars[name] {
 			return 0, errors.New("$" + name + " is refused: commands may expand only $" + strings.Join(sortedVars(), ", $"))
@@ -121,7 +147,7 @@ func SplitCommand(cmd string) ([]Segment, error) {
 					i++
 					continue
 				}
-				cur.WriteRune(rs[i+1])
+				quoted(string(rs[i+1]))
 				inWord = true
 				i++
 			}
@@ -133,7 +159,7 @@ func SplitCommand(cmd string) ([]Segment, error) {
 			if j >= len(rs) {
 				return nil, errors.New("unclosed single quote")
 			}
-			cur.WriteString(string(rs[i+1 : j]))
+			quoted(string(rs[i+1 : j]))
 			inWord = true
 			i = j
 		case c == '"':
@@ -155,7 +181,7 @@ func SplitCommand(cmd string) ([]Segment, error) {
 				case rs[j] == '`':
 					return nil, errUnsafe
 				case rs[j] == '$':
-					end, err := variable(j)
+					end, err := variable(j, true)
 					if err != nil {
 						return nil, err
 					}
@@ -169,17 +195,18 @@ func SplitCommand(cmd string) ([]Segment, error) {
 			if j >= len(rs) {
 				return nil, errors.New("unclosed double quote")
 			}
-			cur.WriteString(b.String())
+			quoted(b.String())
 			inWord = true
 			i = j
 		case c == '`':
 			return nil, errUnsafe
 		case c == '$':
-			end, err := variable(i)
+			end, err := variable(i, false)
 			if err != nil {
 				return nil, err
 			}
-			cur.WriteString(string(rs[i : end+1]))
+			// The value of an allowed variable is a path that cue sets; it counts as quoted.
+			quoted(string(rs[i : end+1]))
 			inWord = true
 			i = end
 		case c == '(' || c == ')' || c == '{' && !inWord:
@@ -187,6 +214,9 @@ func SplitCommand(cmd string) ([]Segment, error) {
 		case c == '<':
 			if i+1 < len(rs) && (rs[i+1] == '<' || rs[i+1] == '(' || rs[i+1] == '>' || rs[i+1] == '&') {
 				return nil, errors.New("heredocs, here-strings, and descriptor tricks are refused")
+			}
+			if inWord && !isDigits(cur.String()) {
+				return nil, errors.New("a < inside a word is refused: zsh reads <n-m> as a pattern; put a blank before a redirect")
 			}
 			if err := flushWord(); err != nil {
 				return nil, err
@@ -199,6 +229,7 @@ func SplitCommand(cmd string) ([]Segment, error) {
 			// "2>&1" and ">&2" duplicate a descriptor and write no file.
 			if inWord && isDigits(cur.String()) {
 				cur.Reset()
+				bare.Reset()
 				inWord = false
 			} else if err := flushWord(); err != nil {
 				return nil, err
@@ -248,6 +279,7 @@ func SplitCommand(cmd string) ([]Segment, error) {
 			}
 		default:
 			cur.WriteRune(c)
+			bare.WriteRune(c)
 			inWord = true
 		}
 	}
@@ -261,6 +293,40 @@ func SplitCommand(cmd string) ([]Segment, error) {
 		}
 	}
 	return segs, nil
+}
+
+// expansionError returns a refusal when the unquoted part of a word asks bash or zsh for an
+// expansion that changes the word after the guard checks it. word is the word as the
+// command gets it; bare is the same word with each quoted rune as 0. It refuses:
+//   - the glob characters *, ?, and [;
+//   - a brace list, {a,b} or {a..b};
+//   - a tilde at the start of the word that is not ~ or ~/ (~user, ~+, ~-, ~1);
+//   - a tilde after = or : (bash expands it in a word that looks like an assignment);
+//   - zsh's =cmd at the start of the word, which zsh replaces with the path of cmd.
+func expansionError(word, bare string) error {
+	if strings.ContainsAny(bare, "*?[") {
+		return errors.New(word + ": unquoted * ? and [ are refused, because the shell expands them: quote the word, or name each file")
+	}
+	if open, end := strings.IndexByte(bare, '{'), strings.LastIndexByte(bare, '}'); open >= 0 && end > open {
+		if in := bare[open+1 : end]; strings.Contains(in, ",") || strings.Contains(in, "..") {
+			return errors.New(word + ": brace lists are refused, because the shell expands them: write each word")
+		}
+	}
+	for k := 0; k < len(bare); k++ {
+		if bare[k] != '~' {
+			continue
+		}
+		if k == 0 && (len(bare) == 1 || bare[1] == '/') {
+			continue
+		}
+		if k == 0 || bare[k-1] == '=' || bare[k-1] == ':' {
+			return errors.New(word + ": this ~ is refused, because the shell expands it: write ~/ at the start of the word, or the full path")
+		}
+	}
+	if len(bare) > 1 && bare[0] == '=' {
+		return errors.New(word + ": a word that starts with = is refused, because zsh replaces it with the path of a command")
+	}
+	return nil
 }
 
 func sortedVars() []string {

@@ -210,6 +210,9 @@ func TestCleanStripsEscapes(t *testing.T) {
 	if got := Clean("hi\x1b[31mred\x07\nok"); got != "hi[31mred\nok" {
 		t.Errorf("got %q", got)
 	}
+	if got := Line("hi\x1b[31mred\x07\nok\r\n\tx\x08\u0085é"); got != "hi[31mred ok   xé" {
+		t.Errorf("Line: got %q", got)
+	}
 }
 
 func TestOneRunPerKey(t *testing.T) {

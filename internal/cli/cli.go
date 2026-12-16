@@ -47,22 +47,24 @@ Usage:
   cue validate [job:<name>]             check job files
   cue validate job:<name> --gate <file> read a new gate's types against the job's open items
   cue gate init <file>.ts [--force]     write the TypeScript gate kit, and a template gate
-  cue job render <file>.job.ts [--trust-source]
+  cue job render <file>.job.ts [--trust-source] [--replace]
                                         run a job source and write its job file (<file>.yaml);
                                         --trust-source: no permission grant; use it only for a
-                                        source that you trust
+                                        source that you trust; --replace: replace a <file>.yaml
+                                        that a person wrote
   cue validate --render [<file>.job.ts ...]
                                         render again and compare with the job file; runs the
                                         source, so render only a source that you trust
   cue jobs [--wide]                     list jobs; --wide adds the description
-  cue check job:<name>                  run the gate once; store nothing
+  cue check job:<name>                  run the gate once; store nothing; exit 1 when the gate fails
   cue run job:<name> [--param k=v] [--no-gate] [--force] [--once]
   cue fire job:<name> --data <json>|@<file>|- [--event <name>] [--delivery <id>]
                                         send a webhook delivery, without a signature
   cue webhook forward status            the state of each gh webhook forward process
   cue pause|resume job:<name> | lifecycle:<name> | --all
-  cue install lifecycle:<name> [--from <dir>]
-                                        write a lifecycle, its jobs, gates, and skills; all or none
+  cue install lifecycle:<name> [--from <dir>] [--yes]
+                                        show the plan, ask, then write a lifecycle, its jobs, gates,
+                                        and skills; all or none; --yes: do not ask (for scripts)
   cue update [--commit <sha>]           build origin/main in a temporary worktree, install the daemon,
                                         and install each lifecycle of this checkout; a stale checkout
                                         is refused; it applies to the next run
@@ -86,11 +88,12 @@ Usage:
                                         the tasks of a lifecycle, and what waits for you
   cue audit [job:<name> | run:<id>]
   cue stats [job:<name>] [item:<key>] [--since 30d] [--by run|item|job|day] [--wide] [--csv]
-  cue logs <ref>                        run:<id> its output; item:<id> its hooks' output
+  cue logs <ref>                        run:<id> its output; item:<id> its hooks' output;
+                                        job:<name> its gate log
   cue guard test job:<name> -- <command> | --tool <name> --input <json>
   cue cursor reset job:<name>
   cue rm job:<name> [--yes]             cancel its runs, dismiss its items, delete its file
-  cue harness status|probe [name]
+  cue harness status | probe [<name>]
   cue watchdog
 
 Inside a run:
@@ -108,6 +111,12 @@ Limits and the queue:
 
 Every command takes --json.
 `
+
+// commands are the commands of the usage text, for cue help <command>.
+var commands = []string{"daemon", "version", "doctor", "init", "validate", "gate", "job", "jobs", "ls", "check", "run",
+	"fire", "webhook", "pause", "resume", "install", "update", "remove", "rm", "hold", "runs", "show", "why", "reply",
+	"attach", "cancel", "retry", "dismiss", "items", "item", "clean", "queue", "inbox", "board", "audit", "stats", "logs",
+	"guard", "cursor", "harness", "watchdog", "report", "exec"}
 
 // Main runs the command line and returns the exit code.
 func Main(args []string) int {
@@ -131,6 +140,10 @@ func Main(args []string) int {
 	rest = filtered
 	switch cmd {
 	case "-h", "--help", "help":
+		if len(rest) > 0 && !slices.Contains(commands, rest[0]) {
+			fmt.Fprintf(os.Stderr, "unknown command %q\n\n%s", rest[0], usage)
+			return 2
+		}
 		fmt.Print(usage)
 		return 0
 	case "version", "--version":
@@ -198,7 +211,7 @@ func Main(args []string) int {
 	case "attach":
 		return cmdAttach(c, rest)
 	case "cancel":
-		e = postRef(c, o, rest, "run", "/runs/%s/cancel", "canceling %s")
+		e = cmdCancel(c, o, rest)
 	case "retry":
 		e = cmdRetry(c, o, rest)
 	case "dismiss":
@@ -272,6 +285,55 @@ func ref(s, def string) (string, string) {
 	return def, s
 }
 
+// refForms are the forms of each kind of ref, for messages.
+var refForms = map[string]string{"job": "job:<name>", "run": "run:<id>", "item": "item:<id>", "lifecycle": "lifecycle:<name>", "harness": "harness:<name>"}
+
+// parseRef reads a ref of one of kinds, such as job:<name>. A bare name gets kinds[0]. It
+// refuses a ref with an empty name, a ref of another kind, and a ref of an unknown kind,
+// such as foo:bar: no name or ID has a colon.
+func parseRef(s string, kinds ...string) (kind, id string, err error) {
+	kind, id = ref(s, kinds[0])
+	if id == "" || strings.Contains(id, ":") || !slices.Contains(kinds, kind) {
+		return "", "", notARef(s, kinds...)
+	}
+	return kind, id, nil
+}
+
+// notARef is the error for s, which is not a ref of one of kinds.
+func notARef(s string, kinds ...string) error {
+	forms := make([]string, len(kinds))
+	for i, k := range kinds {
+		forms[i] = refForms[k]
+	}
+	text := strings.Join(forms, " or ")
+	if len(forms) > 2 {
+		text = strings.Join(forms[:len(forms)-1], ", ") + ", or " + forms[len(forms)-1]
+	}
+	return fmt.Errorf("%q is not a ref, such as %s", s, text)
+}
+
+// refArg returns the one ref in args, of one of kinds. Flags in flags are allowed; any
+// other argument is an error. usage is the command's usage line.
+func refArg(args []string, flags []string, usage string, kinds ...string) (kind, id string, err error) {
+	var refs []string
+	for _, a := range args {
+		switch {
+		case slices.Contains(flags, a):
+		case strings.HasPrefix(a, "-"):
+			return "", "", fmt.Errorf("unknown flag %s (%s)", a, usage)
+		default:
+			refs = append(refs, a)
+		}
+	}
+	if len(refs) != 1 {
+		if len(refs) == 0 {
+			return "", "", fmt.Errorf("give %s (%s)", refForms[kinds[0]], usage)
+		}
+		return "", "", fmt.Errorf("give one ref, not %d (%s)", len(refs), usage)
+	}
+	return parseRef(refs[0], kinds...)
+}
+
 func needArg(args []string, what string) (string, error) {
 	for _, a := range args {
 		if !strings.HasPrefix(a, "-") {
@@ -286,7 +348,7 @@ func needArg(args []string, what string) (string, error) {
 func progressLines(it store.Item) []string {
 	var out []string
 	if p := it.Progress; p != nil && p.Text != "" {
-		out = append(out, fmt.Sprintf("progress  %s (%s ago)", p.Text, ago(p.At)))
+		out = append(out, fmt.Sprintf("progress  %s (%s ago)", store.Line(p.Text), ago(p.At)))
 	}
 	if it.PRLink != "" {
 		var notes []string
@@ -297,7 +359,7 @@ func progressLines(it store.Item) []string {
 		if it.PRAt > 0 {
 			notes = append(notes, "updated "+ago(it.PRAt)+" ago")
 		}
-		l := "pr        " + it.PRLink
+		l := "pr        " + store.Line(it.PRLink)
 		if len(notes) > 0 {
 			l += " (" + strings.Join(notes, ", ") + ")"
 		}
@@ -451,21 +513,31 @@ func writeJobTable(dst io.Writer, jobs []daemon.JobView, wide bool, lc *daemon.L
 	w.Flush()
 }
 
+// cmdCheck runs the gate of a job once and stores nothing. It returns errReported when the
+// gate fails, so cue check exits 1.
 func cmdCheck(c *client.Client, o *out, args []string) error {
-	a, err := needArg(args, "job:<name>")
+	_, name, err := refArg(args, nil, "cue check job:<name>", "job")
 	if err != nil {
 		return err
 	}
-	_, name := ref(a, "job")
 	var res daemon.CheckResult
 	if err := c.Post("/jobs/"+name+"/check", nil, &res); err != nil {
 		return err
 	}
+	printCheck(o, name, res)
+	if res.Error != "" {
+		return errReported
+	}
+	return nil
+}
+
+// printCheck writes the result of cue check.
+func printCheck(o *out, name string, res daemon.CheckResult) {
 	o.print(res, func() {
 		fmt.Printf("check job:%s · dry run: no items, no cursor stored\n", name)
 		fmt.Printf("input   cursor %s · %d open\n", string(res.Input.Cursor), len(res.Input.Open))
 		if res.Error != "" {
-			fmt.Printf("error   %s\n", res.Error)
+			fmt.Printf("error   %s\n", store.Line(res.Error))
 			if res.Stderr != "" {
 				fmt.Printf("stderr  %s\n", strings.ReplaceAll(res.Stderr, "\n", "\n        "))
 			}
@@ -476,16 +548,15 @@ func cmdCheck(c *client.Client, o *out, args []string) error {
 			if s, ok := res.Known[it.ID]; ok {
 				st = "known (" + s + ")"
 			}
-			fmt.Printf("item    %-14s %s  %s\n", st, it.ID, it.Title)
+			fmt.Printf("item    %-14s %s  %s\n", st, store.Line(it.ID), store.Line(it.Title))
 		}
 		for _, g := range res.Output.Gone {
-			fmt.Printf("gone    %s\n", g)
+			fmt.Printf("gone    %s\n", store.Line(g))
 		}
 		fmt.Printf("cursor  %s\n", string(res.Output.Cursor))
 		fmt.Printf("prompt  %s\n", res.Prompt)
 		fmt.Printf("cost    $%.4f\n", res.Output.Cost)
 	})
-	return nil
 }
 
 type kv map[string]string
@@ -514,7 +585,10 @@ func cmdRun(c *client.Client, o *out, args []string) error {
 	if err := fs.Parse(without(args, a)); err != nil {
 		return err
 	}
-	_, name := ref(a, "job")
+	_, name, err := parseRef(a, "job")
+	if err != nil {
+		return err
+	}
 	var res map[string]any
 	if err := c.Post("/jobs/"+name+"/run", map[string]any{"params": params, "skip_gate": *noGate, "force": *force, "once": *once}, &res); err != nil {
 		return err
@@ -577,7 +651,10 @@ func cmdPause(c *client.Client, o *out, verb string, args []string) error {
 		if targetErr != nil {
 			return targetErr
 		}
-		kind, name := ref(target, "job")
+		kind, name, err := parseRef(target, "job", "lifecycle")
+		if err != nil {
+			return err
+		}
 		if kind == "lifecycle" {
 			return cmdLifecycleVerb(c, o, verb, name, q != "")
 		}
@@ -594,12 +671,24 @@ func cmdHold(c *client.Client, o *out, args []string) error {
 	if len(args) < 3 || args[0] != "clear" {
 		return errors.New("usage: cue hold clear job:<name> <harness|budget|failures>")
 	}
-	_, name := ref(args[1], "job")
+	_, name, err := parseRef(args[1], "job")
+	if err != nil {
+		return err
+	}
 	if err := c.Post("/jobs/"+name+"/holds/"+args[2]+"/clear", nil, nil); err != nil {
 		return err
 	}
-	o.print(map[string]bool{"ok": true}, func() { fmt.Printf("cleared the %s hold of job:%s\n", args[2], name) })
+	o.print(map[string]bool{"ok": true}, func() { fmt.Println(holdClearText(args[2], name)) })
 	return nil
+}
+
+// holdClearText says what cue hold clear did.
+func holdClearText(hold, name string) string {
+	if hold == "budget" {
+		return fmt.Sprintf("cleared the budget hold of job:%s for the rest of today: its runs go on over limit.daily_cost. "+
+			"The global daily_cost still stops every run", name)
+	}
+	return fmt.Sprintf("cleared the %s hold of job:%s", hold, name)
 }
 
 func cmdRuns(c *client.Client, o *out, args []string) error {
@@ -661,10 +750,12 @@ func cmdRuns(c *client.Client, o *out, args []string) error {
 	})
 }
 
+// short puts s on one line without control characters (store.Line), and cuts it to n
+// characters with an ellipsis.
 func short(s string, n int) string {
-	s = strings.ReplaceAll(s, "\n", " ")
-	if len(s) > n {
-		return s[:n-1] + "…"
+	s = store.Line(s)
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
 	}
 	return s
 }
@@ -710,21 +801,46 @@ func groupDigits(n int64) string {
 	return string(b)
 }
 
+// showRef reads the ref of cue show. A bare ID is a guess: r... and a... are runs, i... is
+// an item, and other names are jobs.
+func showRef(args []string) (kind, id string, err error) {
+	const use = "cue show <ref> [--full]"
+	kinds := []string{"job", "run", "item", "lifecycle"}
+	var a string
+	for _, x := range args {
+		switch {
+		case x == "--full":
+		case strings.HasPrefix(x, "-"):
+			return "", "", fmt.Errorf("unknown flag %s (%s)", x, use)
+		case a != "":
+			return "", "", fmt.Errorf("unknown argument %q (%s)", x, use)
+		default:
+			a = x
+		}
+	}
+	if a == "" {
+		return "", "", fmt.Errorf("give a ref, such as run:<id> (%s)", use)
+	}
+	def := "job"
+	if !strings.Contains(a, ":") {
+		switch {
+		case strings.HasPrefix(a, "r"), strings.HasPrefix(a, "a"):
+			def = "run"
+		case strings.HasPrefix(a, "i"):
+			def = "item"
+		}
+	}
+	kind, id, err = parseRef(a, append([]string{def}, kinds...)...)
+	if err != nil {
+		return "", "", notARef(a, kinds...)
+	}
+	return kind, id, nil
+}
+
 func cmdShow(c *client.Client, o *out, args []string) error {
-	a, err := needArg(args, "a ref, such as run:<id>")
+	kind, id, err := showRef(args)
 	if err != nil {
 		return err
-	}
-	kind, id := ref(a, "")
-	if kind == "" {
-		switch {
-		case strings.HasPrefix(id, "r"), strings.HasPrefix(id, "a"):
-			kind = "run"
-		case strings.HasPrefix(id, "i"):
-			kind = "item"
-		default:
-			kind = "job"
-		}
 	}
 	switch kind {
 	case "item":
@@ -734,7 +850,7 @@ func cmdShow(c *client.Client, o *out, args []string) error {
 		}
 		o.print(it, func() {
 			fmt.Printf("item:%s  %s  (%s)\n", it.ID, it.Status, it.Job)
-			fmt.Printf("source    %s\ntitle     %s\nkey       %s\ntries     %d attempts, %d requeues\n", it.SourceID, it.Title, it.Key, it.Attempts, it.Requeues)
+			fmt.Printf("source    %s\ntitle     %s\nkey       %s\ntries     %d attempts, %d requeues\n", store.Line(it.SourceID), store.Line(it.Title), store.Line(it.Key), it.Attempts, it.Requeues)
 			if it.RunID != "" {
 				fmt.Printf("run       run:%s\n", it.RunID)
 			}
@@ -745,13 +861,13 @@ func cmdShow(c *client.Client, o *out, args []string) error {
 				fmt.Printf("counter   %s\n", l)
 			}
 			if it.Question != "" {
-				fmt.Printf("question  %s\n", it.Question)
+				fmt.Printf("question  %s\n", store.Line(it.Question))
 			}
 			if it.Answer != "" {
-				fmt.Printf("answer    %s\n", it.Answer)
+				fmt.Printf("answer    %s\n", store.Line(it.Answer))
 			}
 			if it.Error != "" {
-				fmt.Printf("error     %s\n", it.Error)
+				fmt.Printf("error     %s\n", store.Line(it.Error))
 			}
 			if it.Gone {
 				fmt.Println("gone      the gate says this work no longer exists")
@@ -789,7 +905,7 @@ func cmdShow(c *client.Client, o *out, args []string) error {
 			for cnd, why := range v.State.Conditions {
 				fmt.Printf("cond     %s: %s\n", cnd, why)
 			}
-			fmt.Printf("items    %v\n", v.Counts)
+			fmt.Printf("items    %s\n", countsText(v.Counts))
 			writeSourceLines(os.Stdout, v)
 			fmt.Println("gate log")
 			for _, ch := range checks {
@@ -809,6 +925,7 @@ func cmdShow(c *client.Client, o *out, args []string) error {
 		if err != nil {
 			return err
 		}
+		lc.Drift = freshDrift(lc.Name, lc.Drift)
 		// The counts of the graph come from the jobs. JSON output has no graph.
 		var jobs []daemon.JobView
 		if !o.json && lc.Error == "" && len(lc.Problems) == 0 {
@@ -839,6 +956,45 @@ func cmdShow(c *client.Client, o *out, args []string) error {
 	return nil
 }
 
+// countsText writes the item counts of a job in the order of the item lifecycle, such as
+// "1 ready · 2 done", or "none".
+func countsText(counts map[string]int) string {
+	var parts []string
+	for _, s := range store.ItemStatuses {
+		if n := counts[s]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, s))
+		}
+	}
+	var other []string
+	for s, n := range counts {
+		if n > 0 && !slices.Contains(store.ItemStatuses, s) {
+			other = append(other, fmt.Sprintf("%d %s", n, s))
+		}
+	}
+	sort.Strings(other)
+	parts = append(parts, other...)
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, " · ")
+}
+
+// endedLine is the ended line of cue show run:<id>, or "" when the run has nothing to
+// say: a running run, or a done run with no reason.
+func endedLine(r store.Run) string {
+	var parts []string
+	if r.Failure != "" && r.Status != store.RunDone {
+		parts = append(parts, r.Failure)
+	}
+	if r.Reason != "" {
+		parts = append(parts, r.Reason)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "ended    " + store.Line(strings.Join(parts, ": "))
+}
+
 func printRun(d runDetail) {
 	r := d.Run
 	flags := ""
@@ -849,8 +1005,8 @@ func printRun(d runDetail) {
 		flags += " · leaked"
 	}
 	fmt.Printf("run:%s  %s %s%s  (job:%s, key %s)\n", r.ID, r.Kind, r.Status, flags, r.Job, r.Key)
-	if r.Failure != "" || r.Reason != "" {
-		fmt.Printf("ended    %s: %s\n", r.Failure, r.Reason)
+	if l := endedLine(r); l != "" {
+		fmt.Println(l)
 	}
 	fmt.Printf("started  %s · cost $%.4f · session %s · %s\n", time.Unix(r.Started, 0).Format("2006-01-02 15:04:05"), r.Cost, r.Session, r.HarnessVersion)
 	if l := startupLine(d.Usage); l != "" {
@@ -875,7 +1031,7 @@ func printRun(d runDetail) {
 		if it.Error != "" {
 			extra = " · " + it.Error
 		}
-		fmt.Printf("  item:%s  %-9s %s%s\n", it.ID, it.Status, it.SourceID, extra)
+		fmt.Printf("  item:%s  %-9s %s%s\n", it.ID, it.Status, store.Line(it.SourceID), store.Line(extra))
 	}
 	if len(d.Chain) > 0 {
 		fmt.Println("continued by")
@@ -906,7 +1062,10 @@ func cmdReply(c *client.Client, o *out, args []string) error {
 	if err := fs.Parse(without(args, a)); err != nil {
 		return err
 	}
-	_, id := ref(a, "run")
+	_, id, err := parseRef(a, "run")
+	if err != nil {
+		return err
+	}
 	var res map[string]string
 	if err := c.Post("/runs/"+id+"/reply", map[string]any{"answers": answers, "message": *msg, "wait": *wait}, &res); err != nil {
 		return err
@@ -923,11 +1082,10 @@ func cmdReply(c *client.Client, o *out, args []string) error {
 
 // cmdAttach starts the attach shim in this terminal and registers it.
 func cmdAttach(c *client.Client, args []string) int {
-	a, err := needArg(args, "run:<id>")
+	_, id, err := refArg(args, []string{"--new-window", "--take-over"}, "cue attach run:<id> [--new-window] [--take-over]", "run")
 	if err != nil {
 		return fail(err)
 	}
-	_, id := ref(a, "run")
 	newWindow, takeOver := false, false
 	for _, x := range args {
 		switch x {
@@ -1001,34 +1159,56 @@ func takeOverRun(c *client.Client, id string) error {
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-func postRef(c *client.Client, o *out, args []string, kind, pathFmt, msgFmt string) error {
-	a, err := needArg(args, kind+":<id>")
+func cmdCancel(c *client.Client, o *out, args []string) error {
+	_, id, err := refArg(args, nil, "cue cancel run:<id>", "run")
 	if err != nil {
 		return err
 	}
-	_, id := ref(a, kind)
-	if err := c.Post(fmt.Sprintf(pathFmt, id), nil, nil); err != nil {
+	if err := c.Post("/runs/"+id+"/cancel", nil, nil); err != nil {
 		return err
 	}
-	o.print(map[string]bool{"ok": true}, func() { fmt.Printf(msgFmt+"\n", kind+":"+id) })
+	o.print(map[string]bool{"ok": true}, func() { fmt.Printf("canceling run:%s\n", id) })
 	return nil
 }
 
 func cmdRetry(c *client.Client, o *out, args []string) error {
-	a, err := needArg(args, "item:<id> or run:<id>")
-	if err != nil {
+	var a string
+	for _, x := range args {
+		if a != "" || strings.HasPrefix(x, "-") {
+			return fmt.Errorf("unknown argument %q (cue retry item:<id> | run:<id>)", x)
+		}
+		a = x
+	}
+	if a == "" {
+		return errors.New("give item:<id> or run:<id>")
+	}
+	// A bare ID goes to the daemon, which reads i... as an item and r... as a run.
+	if strings.Contains(a, ":") {
+		if _, _, err := parseRef(a, "item", "run"); err != nil {
+			return err
+		}
+	}
+	var res struct {
+		Message string `json:"message"`
+	}
+	if err := c.Post("/retry", map[string]string{"Ref": a}, &res); err != nil {
 		return err
 	}
-	if err := c.Post("/retry", map[string]string{"Ref": a}, nil); err != nil {
-		return err
-	}
-	o.print(map[string]bool{"ok": true}, func() { fmt.Printf("%s is ready again\n", a) })
+	o.print(map[string]any{"ok": true, "message": res.Message}, func() {
+		if res.Message == "" {
+			res.Message = a + " is ready again"
+		}
+		fmt.Println(res.Message)
+	})
 	return nil
 }
 
 func cmdItem(c *client.Client, o *out, args []string) error {
 	if len(args) != 2 || args[0] != "clean" {
 		return errors.New("usage: cue item clean item:<id>")
+	}
+	if _, _, err := parseRef(args[1], "item"); err != nil {
+		return err
 	}
 	if err := c.Post("/clean", map[string]string{"Ref": args[1]}, nil); err != nil {
 		return err
@@ -1083,28 +1263,31 @@ func cmdItems(c *client.Client, o *out, args []string) error {
 }
 
 func cmdInbox(c *client.Client, o *out, args []string) error {
+	count := false
+	for _, a := range args {
+		if a != "--count" {
+			return fmt.Errorf("unknown argument %q (cue inbox [--count])", a)
+		}
+		count = true
+	}
 	var rows []daemon.InboxRow
 	if err := c.Get("/inbox", &rows); err != nil {
-		for _, a := range args {
-			if a == "--count" {
-				fmt.Println("!")
-				return nil
-			}
+		if count {
+			fmt.Println("!")
+			return nil
 		}
 		return err
 	}
-	for _, a := range args {
-		if a == "--count" {
-			stale := heartbeatStale()
-			o.print(map[string]any{"count": len(rows), "daemon_stale": stale}, func() {
-				if stale {
-					fmt.Printf("%d!\n", len(rows))
-				} else {
-					fmt.Println(len(rows))
-				}
-			})
-			return nil
-		}
+	if count {
+		stale := heartbeatStale()
+		o.print(map[string]any{"count": len(rows), "daemon_stale": stale}, func() {
+			if stale {
+				fmt.Printf("%d!\n", len(rows))
+			} else {
+				fmt.Println(len(rows))
+			}
+		})
+		return nil
 	}
 	o.print(rows, func() {
 		if len(rows) == 0 {
@@ -1143,29 +1326,37 @@ func cmdAudit(c *client.Client, o *out, args []string) error {
 }
 
 func cmdLogs(c *client.Client, o *out, args []string) error {
-	a, err := needArg(args, "a ref")
+	kind, id, err := refArg(args, nil, "cue logs run:<id> | item:<id> | job:<name>", "run", "item", "job")
 	if err != nil {
 		return err
 	}
-	kind, id := ref(a, "run")
-	if kind == "job" {
-		return cmdShow(c, o, []string{"job:" + id})
-	}
-	if kind == "item" {
+	switch kind {
+	case "item":
 		return itemLogs(c, o, id)
+	case "job":
+		return jobLogs(c, o, id)
+	}
+	// The run must exist; its files may not.
+	if err := c.Get("/runs/"+id, nil); err != nil {
+		return err
 	}
 	dir := paths.RunDir(id)
+	n := 0
 	for _, f := range []string{protocol.EventsFile(dir), protocol.StderrFile(dir), protocol.ShimLog(dir)} {
 		b, err := os.ReadFile(f)
 		if err != nil || len(b) == 0 {
 			continue
 		}
+		n++
 		fmt.Printf("== %s\n", filepath.Base(f))
 		if strings.HasSuffix(f, "events.jsonl") && !o.json {
 			printEvents(b)
 			continue
 		}
 		os.Stdout.Write(b)
+	}
+	if n == 0 {
+		fmt.Printf("no output for run:%s in %s\n", id, dir)
 	}
 	return nil
 }
@@ -1179,6 +1370,41 @@ func itemLogs(c *client.Client, o *out, id string) error {
 	}
 	o.print(cs, func() { printItemChecks(os.Stdout, id, cs) })
 	return nil
+}
+
+// jobLogs prints the gate log of a job, oldest first, with the full error of each row.
+func jobLogs(c *client.Client, o *out, name string) error {
+	var cs []store.GateCheck
+	if err := c.Get("/jobs/"+name+"/checks?limit=50", &cs); err != nil {
+		return err
+	}
+	slices.Reverse(cs)
+	o.print(cs, func() { printJobChecks(os.Stdout, name, cs) })
+	return nil
+}
+
+// printJobChecks writes each gate log row of a job: a line with the time, the hook when
+// the row has one, and the result, then the full error, or the summary when there is no
+// error.
+func printJobChecks(w io.Writer, name string, cs []store.GateCheck) {
+	if len(cs) == 0 {
+		fmt.Fprintf(w, "no gate log for job:%s\n", name)
+		return
+	}
+	for _, ch := range cs {
+		head := time.Unix(ch.At, 0).Format("01-02 15:04:05")
+		if ch.Hook != "" {
+			head += " " + ch.Hook
+		}
+		fmt.Fprintf(w, "== %s %s\n", head, ch.Result)
+		text := ch.Error
+		if text == "" {
+			text = ch.Summary
+		}
+		if text != "" {
+			fmt.Fprintln(w, store.Clean(text))
+		}
+	}
 }
 
 // printItemChecks writes each gate log row: a line with the time, the hook, and the
@@ -1241,7 +1467,10 @@ func cmdGuard(c *client.Client, o *out, args []string) error {
 	if len(args) < 2 || args[0] != "test" {
 		return errors.New("usage: cue guard test job:<name> -- <command> | --tool <name> --input <json>")
 	}
-	_, name := ref(args[1], "job")
+	_, name, err := parseRef(args[1], "job")
+	if err != nil {
+		return err
+	}
 	call := guard.Call{}
 	rest := args[2:]
 	for i := 0; i < len(rest); i++ {
@@ -1290,24 +1519,51 @@ func cmdGuard(c *client.Client, o *out, args []string) error {
 }
 
 func cmdCursor(c *client.Client, o *out, args []string) error {
-	if len(args) < 2 || args[0] != "reset" {
+	if len(args) != 2 || args[0] != "reset" {
 		return errors.New("usage: cue cursor reset job:<name>")
 	}
-	_, name := ref(args[1], "job")
+	_, name, err := parseRef(args[1], "job")
+	if err != nil {
+		return err
+	}
 	if err := c.Post("/jobs/"+name+"/cursor/reset", nil, nil); err != nil {
 		return err
 	}
-	o.print(map[string]bool{"ok": true}, func() { fmt.Println("cursor reset") })
+	o.print(map[string]bool{"ok": true}, func() { fmt.Printf("reset the cursor of job:%s\n", name) })
 	return nil
 }
 
+const harnessUsage = "usage: cue harness status | probe [<name>] | install claude-code [<version>]"
+
 func cmdHarness(c *client.Client, o *out, args []string) error {
 	if len(args) > 0 && args[0] == "probe" {
+		if len(args) > 2 {
+			return errors.New(harnessUsage)
+		}
 		name := "claude-code"
 		if len(args) > 1 {
-			_, name = ref(args[1], "harness")
+			var err error
+			if _, name, err = parseRef(args[1], "harness"); err != nil {
+				return err
+			}
 		}
-		return c.Post("/harnesses/"+name+"/probe", nil, nil)
+		var res struct {
+			Held bool `json:"held"`
+		}
+		if err := c.Post("/harnesses/"+name+"/probe", nil, &res); err != nil {
+			return err
+		}
+		o.print(res, func() {
+			if res.Held {
+				fmt.Printf("probing harness:%s; cue harness status shows the result\n", name)
+				return
+			}
+			fmt.Printf("harness:%s has no hold; nothing to probe\n", name)
+		})
+		return nil
+	}
+	if len(args) > 1 || len(args) == 1 && args[0] != "status" {
+		return errors.New(harnessUsage)
 	}
 	var holds map[string]string
 	if err := c.Get("/harnesses", &holds); err != nil {
@@ -1354,6 +1610,19 @@ func cmdValidate(args []string, asJSON bool) int {
 			}
 			_, n := ref(args[0], "job")
 			return validateGate(n, args[2])
+		}
+	}
+	const validateUsage = "usage: cue validate [job:<name> | lifecycle:<name> ...]\n" +
+		"       cue validate job:<name> --gate <file>.ts\n" +
+		"       cue validate --render [<file>.job.ts ...]\n"
+	for _, a := range args {
+		switch {
+		case a == "-h" || a == "--help":
+			fmt.Print(validateUsage)
+			return 0
+		case strings.HasPrefix(a, "-"):
+			fmt.Fprintf(os.Stderr, "cue validate: unknown flag %s\n%s", a, validateUsage)
+			return 2
 		}
 	}
 	names := []string{}
@@ -1421,6 +1690,14 @@ func cmdValidate(args []string, asJSON bool) int {
 			fmt.Printf("✗ job:%s is stale\n    %s changed; run cue job render\n", n, changed)
 			continue
 		}
+		if probs := gateWriteProblems(j); len(probs) > 0 {
+			bad++
+			fmt.Printf("✗ job:%s is invalid\n", n)
+			for _, p := range probs {
+				fmt.Printf("    %s\n", p)
+			}
+			continue
+		}
 		if j.Gate.ProtocolVersion() == 2 {
 			if err := printGateCheck(n, j); err != nil {
 				bad++
@@ -1440,6 +1717,9 @@ func cmdValidate(args []string, asJSON bool) int {
 			continue
 		}
 		fmt.Printf("✓ job:%s is valid\n", n)
+		for _, p := range j.StartProblems() {
+			fmt.Printf("    warning   %s: a run of the job cannot start here\n", p)
+		}
 		if j.Description != "" {
 			fmt.Printf("    about     %s\n", j.Description)
 		}
@@ -1565,10 +1845,27 @@ limit:
 #   playwright: { command: npx, args: [-y, "@playwright/mcp@0.0.83", --headless, --isolated] }
 `
 
+// cmdInit writes the example job: cue init <name> [--manual]. A name that is not a job
+// name, or ends in .lifecycle, is refused, so the file stays a job file in the jobs folder.
 func cmdInit(args []string) int {
-	name, err := needArg(args, "a job name")
-	if err != nil {
-		return fail(err)
+	var names []string
+	for _, a := range args {
+		switch {
+		case a == "--manual":
+		case strings.HasPrefix(a, "-"):
+			fmt.Fprintf(os.Stderr, "cue init: unknown flag %s\nusage: cue init <name> [--manual]\n", a)
+			return 2
+		default:
+			names = append(names, a)
+		}
+	}
+	if len(names) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: cue init <name> [--manual]")
+		return 2
+	}
+	name := names[0]
+	if !job.ValidName(name) || strings.HasSuffix(name, ".lifecycle") {
+		return fail(fmt.Errorf("%q is not a job name: use letters, digits, '.', '_', and '-', start with a letter or digit, and do not end in .lifecycle", name))
 	}
 	if err := paths.EnsureDirs(); err != nil {
 		return fail(err)
@@ -1592,7 +1889,10 @@ func cmdRemove(c *client.Client, o *out, args []string) error {
 	if err != nil {
 		return err
 	}
-	kind, name := ref(a, "job")
+	kind, name, err := parseRef(a, "job", "lifecycle")
+	if err != nil {
+		return err
+	}
 	yes := false
 	for _, x := range args {
 		if x == "--yes" || x == "-y" {

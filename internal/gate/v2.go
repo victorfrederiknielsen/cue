@@ -369,7 +369,7 @@ func Describe(ctx context.Context, j *job.Job, env []string) (*Types, error) {
 	cmd.Env = append(harness.CleanEnv(env), "CUE_JOB="+j.Name)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limited{w: &out, n: MaxReply}, &limited{w: &errb, n: 64 << 10}
-	if err := cmd.Run(); err != nil {
+	if err := runGroup(cmd); err != nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("gate --describe timed out after %s", DescribeLimit)
 		}
@@ -572,8 +572,7 @@ func Hook(ctx context.Context, j *job.Job, req Request, env []string, secrets ma
 	lim := &limited{w: &out, n: MaxReply}
 	errLim := &limited{w: &errb, n: MaxStderr}
 	cmd.Stdout, cmd.Stderr = lim, errLim
-	cmd.WaitDelay = time.Second
-	runErr := cmd.Run()
+	runErr := runGroup(cmd)
 	stderr := hookTail(errb.String(), errLim.over, secrets)
 	switch {
 	case ctx.Err() != nil:
@@ -591,6 +590,9 @@ func Hook(ctx context.Context, j *job.Job, req Request, env []string, secrets ma
 	if err := dec.Decode(&r); err != nil {
 		return Reply{}, stderr, fmt.Errorf("gate %s: the reply is not JSON: %v", req.Hook, err)
 	}
+	if dec.InputOffset() < int64(len(bytes.TrimSpace(out.Bytes()))) {
+		return Reply{}, stderr, fmt.Errorf("gate %s: the reply has text after the JSON object", req.Hook)
+	}
 	if r.Version != 2 {
 		return r, stderr, fmt.Errorf("gate %s: the reply needs \"version\": 2", req.Hook)
 	}
@@ -606,7 +608,7 @@ func CheckReply(r *Reply, t *Types) error {
 	if len(r.Items) > MaxItems {
 		return fmt.Errorf("check: %d items; the limit is %d", len(r.Items), MaxItems)
 	}
-	seen := map[string]bool{}
+	seen, ids := map[string]bool{}, map[string]bool{}
 	for i := range r.Items {
 		it := &r.Items[i]
 		// An item can appear once for each request that it carries, and once with none.
@@ -614,11 +616,16 @@ func CheckReply(r *Reply, t *Types) error {
 		if it.Request != nil {
 			key += "\x00" + it.Request.ID
 		}
-		switch {
-		case strings.TrimSpace(it.ID) == "":
+		if strings.TrimSpace(it.ID) == "" {
 			return fmt.Errorf("check: items[%d].id: required", i)
-		case len(it.ID) > MaxIDLen:
-			return fmt.Errorf("check: items[%d].id: longer than %d characters", i, MaxIDLen)
+		}
+		if err := CheckID(it.ID); err != nil {
+			return fmt.Errorf("check: items[%d].id: %v", i, err)
+		}
+		if err := CheckID(it.Key); err != nil {
+			return fmt.Errorf("check: items[%d].key: %v", i, err)
+		}
+		switch {
 		case seen[key]:
 			return fmt.Errorf("check: items[%d].id: %s appears twice", i, it.ID)
 		case strings.TrimSpace(it.Title) == "":
@@ -626,7 +633,7 @@ func CheckReply(r *Reply, t *Types) error {
 		case len(it.Data) > MaxItemBytes:
 			return fmt.Errorf("check: items[%d].data: larger than 16 KiB", i)
 		}
-		seen[key] = true
+		seen[key], ids[it.ID] = true, true
 		if err := it.CheckCount(); err != nil {
 			return fmt.Errorf("check: items[%d].%v", i, err)
 		}
@@ -638,7 +645,18 @@ func CheckReply(r *Reply, t *Types) error {
 				return fmt.Errorf("check: items[%d].request: %v", i, err)
 			}
 		}
-		it.Title = cut(store.Clean(it.Title), MaxTitle)
+		it.Title = cutRunes(store.Line(it.Title), MaxTitle)
+	}
+	for i, g := range r.Gone {
+		if g == "" {
+			return fmt.Errorf("check: gone[%d]: required", i)
+		}
+		if err := CheckID(g); err != nil {
+			return fmt.Errorf("check: gone[%d]: %v", i, err)
+		}
+		if ids[g] {
+			return fmt.Errorf("check: gone[%d]: %s is in items and in gone", i, g)
+		}
 	}
 	if r.Cursor != nil && string(r.Cursor) != "null" {
 		if len(r.Cursor) > MaxCursor {
@@ -657,11 +675,13 @@ func CheckReply(r *Reply, t *Types) error {
 	seenWaiting := map[string]bool{}
 	for i := range r.Waiting {
 		w := &r.Waiting[i]
-		switch {
-		case strings.TrimSpace(w.ID) == "":
+		if strings.TrimSpace(w.ID) == "" {
 			return fmt.Errorf("check: waiting[%d].id: required", i)
-		case len(w.ID) > MaxIDLen:
-			return fmt.Errorf("check: waiting[%d].id: longer than %d characters", i, MaxIDLen)
+		}
+		if err := CheckID(w.ID); err != nil {
+			return fmt.Errorf("check: waiting[%d].id: %v", i, err)
+		}
+		switch {
 		case seenWaiting[w.ID]:
 			return fmt.Errorf("check: waiting[%d].id: %s appears twice", i, w.ID)
 		case strings.TrimSpace(w.Reason) == "":
@@ -673,7 +693,7 @@ func CheckReply(r *Reply, t *Types) error {
 		w.Reason = cutRunes(store.Clean(w.Reason), MaxReason)
 		w.On = store.Clean(w.On)
 	}
-	r.Summary = cut(store.Clean(r.Summary), MaxTitle)
+	r.Summary = cutRunes(store.Line(r.Summary), MaxTitle)
 	return nil
 }
 
@@ -716,13 +736,6 @@ func CheckProgressReply(r *Reply, sourceID string) error {
 		return errors.New("progress: link: holds a space or a control character")
 	}
 	return nil
-}
-
-func cut(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 // UnmarshalJSON keeps an absent cursor apart from a null one.

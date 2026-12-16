@@ -10,7 +10,7 @@ import (
 // Version is the kit version that this cue writes. MinVersion is the oldest kit whose
 // gates this cue runs.
 const (
-	Version    = 12
+	Version    = 13
 	MinVersion = 4
 )
 

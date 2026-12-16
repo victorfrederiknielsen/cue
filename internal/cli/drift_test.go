@@ -23,7 +23,7 @@ func installFlow(t *testing.T) (src, jobsDir string) {
 	c, jobsDir := startFakeDaemon(t, f)
 	src, _ = installSource(t, t.TempDir())
 	var err error
-	got := captureStdout(t, func() { err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src}) })
+	got := captureStdout(t, func() { err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src, "--yes"}) })
 	if err != nil {
 		t.Fatalf("install: %v\n%s", err, got)
 	}
@@ -142,5 +142,25 @@ func TestRemoveLifecycleDeletesTheSourceFile(t *testing.T) {
 	}
 	if _, err := os.Stat(src); !os.IsNotExist(err) {
 		t.Errorf("the source file stays: %v", err)
+	}
+}
+
+// Finding J5: cue show lifecycle: computes the drift now, so an edit of the source folder shows
+// at once and not after the daemon's next check. A lifecycle with no record keeps the
+// daemon's report.
+func TestShowComputesTheDriftNow(t *testing.T) {
+	src, _ := installFlow(t)
+	stale := &lifecycleinstall.Report{Lifecycle: "flow", State: lifecycleinstall.StateSame}
+	if r := freshDrift("flow", stale); r == nil || r.State != lifecycleinstall.StateSame {
+		t.Fatalf("before the edit: %+v", r)
+	}
+	if err := os.WriteFile(src+"/skills/s1/SKILL.md", []byte("an edited skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := freshDrift("flow", stale); r == nil || r.State != lifecycleinstall.StateDrift {
+		t.Fatalf("after the edit: %+v", r)
+	}
+	if r := freshDrift("none", nil); r != nil {
+		t.Errorf("no record: %+v", r)
 	}
 }

@@ -83,6 +83,9 @@ policy:
     - "go build"
     - "go vet"
     - "go version"
+  # A build may update AGENTS.md of cue in out/wt, such as the package table. A run writes no
+  # other instruction file (CLAUDE.md, .claude/). The PR shows the change, and merging it approves it.
+  write_instructions: [AGENTS.md]
   skills: [build]
   # One script of 5 minutes, for the screen capture of a task whose UX document has images:
   # a spike runs TestShots and writes out/shots/*.ans. It has no network, no secret, and no

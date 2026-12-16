@@ -88,6 +88,36 @@ fi
 grep -q 'the lists differ' "$R/neg.out" || { echo "upgrade-check failed for another reason:"; cat "$R/neg.out"; exit 1; }
 echo "upgrade-check refused the other state, as it must"
 
+step "workflows"
+bash test/workflow-check.sh
+# wfneg <case> <message>: copies the workflows to $R/wf/<case>, runs the commands on stdin
+# in that folder, and wants workflow-check to fail with the message.
+wfneg() {
+  mkdir -p "$R/wf/$1"
+  cp .github/workflows/*.yml "$R/wf/$1/"
+  (cd "$R/wf/$1" && sh)
+  if bash test/workflow-check.sh "$R/wf/$1" > "$R/wf/$1.out" 2>&1; then
+    echo "workflow-check passed with $1"; exit 1
+  fi
+  grep -qF "$2" "$R/wf/$1.out" || { echo "workflow-check failed for another reason than $1:"; cat "$R/wf/$1.out"; exit 1; }
+}
+wfneg tag-pin "not pinned to a commit SHA" <<'EOF'
+sed 's|actions/checkout@[0-9a-f]* # v4.4.0|actions/checkout@v4|' ci.yml > x && mv x ci.yml
+EOF
+wfneg build-write "release.yml build contents" <<'EOF'
+awk '!d && /contents: read/ { sub(/read/, "write"); d = 1 } 1' release.yml > x && mv x release.yml
+EOF
+wfneg all-write "release.yml (workflow) permissions" <<'EOF'
+sed 's|^permissions: {}|permissions: write-all|' release.yml > x && mv x release.yml
+EOF
+wfneg publish-checkout "the job publish has a write permission and checks out" <<'EOF'
+echo '      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0' >> release.yml
+EOF
+wfneg no-release-check "does not run test/release-check.sh" <<'EOF'
+grep -v 'test/release-check.sh' release.yml > x; mv x release.yml
+EOF
+echo "workflow-check refused each bad workflow, as it must"
+
 step "validate --render (contrib job sources)"
 # Every job source in contrib/ renders to the job file that sits beside it. No secret and
 # no daemon. The step passes when contrib/ has no *.job.ts. The sources in a testdata

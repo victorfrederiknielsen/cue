@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -19,6 +21,7 @@ import (
 	"github.com/victorfrederiknielsen/cue/internal/gate/kit"
 	"github.com/victorfrederiknielsen/cue/internal/harness"
 	"github.com/victorfrederiknielsen/cue/internal/job"
+	"github.com/victorfrederiknielsen/cue/internal/store"
 )
 
 // The limits of one render. A breach fails the render. Tests change them.
@@ -41,7 +44,14 @@ type RenderOptions struct {
 	// TrustSource renders with no permission grant: the source can read, write, and run
 	// what the user can. Use it only for a source that you trust.
 	TrustSource bool
+	// Replace lets WriteJobFile replace a job file that has no render header: a job file
+	// that a person wrote.
+	Replace bool
 }
+
+// ErrHandWritten means that the job file beside a job source has no render header, so a
+// person wrote it, and a render does not replace it.
+var ErrHandWritten = errors.New("has no render header, so a person wrote it")
 
 // Rendered is the result of the two runs of a render.
 type Rendered struct {
@@ -156,7 +166,7 @@ func Render(ctx context.Context, src string, env []string, opts RenderOptions) (
 
 	var first, second *renderRun
 	for pass := 0; pass < 2; pass++ {
-		r, err := renderOnce(ctx, node, args, dir, env, pass)
+		r, err := renderOnce(ctx, node, args, dir, kitDir, env, pass)
 		if err != nil {
 			return nil, err
 		}
@@ -206,13 +216,13 @@ type renderRun struct {
 }
 
 // renderEnv is the environment of a render: CleanEnv without the variables that hold a
-// model key or a model setting. A source can copy any variable that it sees into the
-// rendered file, which is then committed.
+// model key or a model setting, and without HOME, USER, and LOGNAME, which passEnv sets. A
+// source can copy any variable that it sees into the rendered file, which is then committed.
 func renderEnv(base []string) []string {
 	var out []string
 	for _, kv := range harness.CleanEnv(base) {
 		k, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(k, "ANTHROPIC_") || strings.HasPrefix(k, "CLAUDE_") {
+		if strings.HasPrefix(k, "ANTHROPIC_") || strings.HasPrefix(k, "CLAUDE_") || k == "HOME" || k == "USER" || k == "LOGNAME" {
 			continue
 		}
 		out = append(out, kv)
@@ -220,22 +230,32 @@ func renderEnv(base []string) []string {
 	return out
 }
 
-// renderOnce runs node once. The environment is renderEnv, so the source sees no secret.
-// pass gives the kit its clock and seed; pass 1 also sets CI, which pass 0 leaves out.
-func renderOnce(ctx context.Context, node string, args []string, dir string, env []string, pass int) (*renderRun, error) {
+// passEnv gives each render pass its own HOME, USER, and LOGNAME, so a source that reads
+// them prints another line on the next pass. HOME is a folder in kitDir that does not
+// exist. Pass 1 also sets CI, which pass 0 leaves out.
+func passEnv(kitDir string, pass int) []string {
+	n := strconv.Itoa(pass)
+	env := []string{"HOME=" + filepath.Join(kitDir, "home-"+n), "USER=cue-render-" + n, "LOGNAME=cue-render-" + n}
+	if pass > 0 {
+		env = append(env, "CI=1")
+	}
+	return env
+}
+
+// renderOnce runs node once. The environment is renderEnv and passEnv, so the source sees
+// no secret. pass gives the kit its clock and seed. kitDir is the folder of the kit, whose
+// stack frames a failure leaves out.
+func renderOnce(ctx context.Context, node string, args []string, dir, kitDir string, env []string, pass int) (*renderRun, error) {
 	ctx, cancel := context.WithTimeout(ctx, RenderLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, args...)
 	cmd.Dir = dir
 	cmd.Env = append(renderEnv(env), "CUE_RENDER_PASS="+strconv.Itoa(pass))
-	if pass > 0 {
-		cmd.Env = append(cmd.Env, "CI=1")
-	}
+	cmd.Env = append(cmd.Env, passEnv(kitDir, pass)...)
 	out := &capWriter{n: MaxRender, stop: cancel}
 	errw := &capWriter{n: 256 << 10, stop: cancel}
 	cmd.Stdout, cmd.Stderr = out, errw
-	cmd.WaitDelay = time.Second
-	runErr := cmd.Run()
+	runErr := runGroup(cmd)
 	var mods []string
 	var diag []string
 	for _, l := range strings.Split(errw.buf.String(), "\n") {
@@ -253,7 +273,7 @@ func renderOnce(ctx context.Context, node string, args []string, dir string, env
 	case ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("render timed out after %s", RenderLimit)
 	case runErr != nil:
-		return nil, fmt.Errorf("render failed: %v%s", runErr, tailNote(tail(strings.Join(diag, "\n"), 10)))
+		return nil, fmt.Errorf("render failed: %v%s", runErr, tailNote(renderDiag(diag, kitDir)))
 	}
 	text := bytes.TrimSpace(out.buf.Bytes())
 	if !json.Valid(text) || len(text) == 0 || text[0] != '{' {
@@ -261,6 +281,53 @@ func renderOnce(ctx context.Context, node string, args []string, dir string, env
 	}
 	sort.Strings(mods)
 	return &renderRun{json: text, modules: slices.Compact(mods)}, nil
+}
+
+// maxDiag is the most lines of a failed render that the error keeps.
+const maxDiag = 20
+
+// nodeCodeRe matches the code line of the object that Node prints after the stack of an error.
+var nodeCodeRe = regexp.MustCompile(`^code: '[A-Z0-9_]+'$`)
+
+// renderDiag returns the stderr lines of a failed render that help to fix the source: the
+// file and line of the failure, the code under it, the error, and each stack frame in a file
+// of the user. It leaves out the frames of Node itself and of the kit, the error's code
+// object, and the Node version line, and keeps the first maxDiag lines.
+func renderDiag(lines []string, kitDir string) string {
+	var out []string
+	codeObj := false // the lines are in the code object that follows the stack
+	nodeLoc := 0     // the lines left of a code excerpt in Node itself
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(t, "node:"):
+			// A location in Node itself, such as the line that throws an uncaught error. The
+			// code line and the caret line follow it.
+			nodeLoc = 2
+			continue
+		case nodeLoc > 0:
+			nodeLoc--
+			if strings.Trim(t, "^") == "" {
+				nodeLoc = 0
+			}
+			continue
+		case strings.HasPrefix(t, "at ") && (strings.Contains(t, "node:") || kitDir != "" && strings.Contains(t, kitDir)):
+			continue
+		case strings.HasPrefix(t, "Node.js v"):
+			continue
+		case nodeCodeRe.MatchString(t):
+			codeObj = true
+			continue
+		case codeObj && t == "}":
+			codeObj = false
+			continue
+		}
+		out = append(out, l)
+	}
+	if len(out) > maxDiag {
+		out = append(out[:maxDiag], fmt.Sprintf("(%d more lines)", len(out)-maxDiag))
+	}
+	return store.Clean(strings.Join(out, "\n"))
 }
 
 // RenderedFile is the result of RenderJobFile.
@@ -382,17 +449,42 @@ func within(dir, p string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
+// checkRendered checks that the job file at dest is missing, or holds the header that a render
+// writes. It returns ErrHandWritten for a job file without one.
+func checkRendered(dest string) error {
+	f, err := os.Open(dest)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	head := make([]byte, 64<<10)
+	n, _ := io.ReadFull(f, head)
+	if len(job.ParseHeader(head[:n])) == 0 {
+		return fmt.Errorf("%s %w; move it away, or pass --replace to replace it", dest, ErrHandWritten)
+	}
+	return nil
+}
+
 // JobFileOf returns the path of the job file that a render of the job source writes.
 func JobFileOf(src string) string { return strings.TrimSuffix(src, SourceSuffix) + ".yaml" }
 
 // WriteJobFile renders src and writes the job file beside it. It writes a temp file and
-// renames it, so a failed render leaves the old job file. It returns the job file's path.
+// renames it, so a failed render leaves the old job file. A job file with no render header
+// stops it before the render, unless opts.Replace is set. It returns the job file's path.
 func WriteJobFile(ctx context.Context, src string, env []string, opts RenderOptions) (string, error) {
+	dest := JobFileOf(src)
+	if !opts.Replace {
+		if err := checkRendered(dest); err != nil {
+			return "", err
+		}
+	}
 	content, err := RenderFile(ctx, src, env, opts)
 	if err != nil {
 		return "", err
 	}
-	dest := JobFileOf(src)
 	tmp, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".tmp-*")
 	if err != nil {
 		return "", err

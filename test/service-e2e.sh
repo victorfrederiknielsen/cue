@@ -135,7 +135,7 @@ echo "skill" > "$E/up/contrib/up/skills/s1/SKILL.md"
 $GITC -C "$E/up" add contrib/up
 $GITC -C "$E/up" commit -q -m "add the fixture lifecycle"
 $GITC -C "$E/up" push -q origin main
-"$CUE" install lifecycle:up --from "$E/up/contrib/up" >/dev/null; code=$?
+"$CUE" install lifecycle:up --from "$E/up/contrib/up" --yes >/dev/null; code=$?
 want "install of the fixture lifecycle exits 0" "[ $code = 0 ]"
 "$CUE" run job:slow --param n=2 >/dev/null
 sleep 2
@@ -201,7 +201,8 @@ want "the daemon unit is not enabled" "! systemctl --user is-enabled cue-daemon.
 want "a second uninstall exits 0" "[ $code = 0 ]"
 
 # 10. What stays behind: the binary and its folders, and the unit folders. State is under
-# the temporary CUE_HOME and stays.
+# the temporary CUE_HOME and stays. Go's telemetry folder (~/.config/go/telemetry) is not
+# cue's: the go command writes a new counter file there each day, also during this test.
 want "the store file is still there" "[ -e '$CUE_HOME/cue.db' ]"
 find "$HOME/.config" "$HOME/.local" 2>/dev/null | sort > "$E/after"
 extra=$(comm -13 "$BEFORE" "$E/after")
@@ -211,6 +212,7 @@ while IFS= read -r p; do
   case "$p" in
     "$HOME/.config" | "$HOME/.config/systemd" | "$UNITS" | "$UNITS/default.target.wants" | "$UNITS/timers.target.wants") ;;
     "$HOME/.local" | "$HOME/.local/share" | "$HOME/.local/share/cue" | "$HOME/.local/share/cue/bin" | "$INSTALLED") ;;
+    "$HOME/.config/go" | "$HOME/.config/go/telemetry" | "$HOME/.config/go/telemetry/"*) ;;
     *) unexpected="$unexpected $p" ;;
   esac
 done <<EOF

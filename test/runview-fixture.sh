@@ -6,11 +6,13 @@ set -u
 ROOT=${0:A:h}/..
 CUE=${CUE:-$ROOT/bin/cue}
 E=${E:-/tmp/cue-runview}
+. $ROOT/test/sample-lib.sh
+sample_folder $E || exit 1
 if [ -f $E/daemon.pid ]; then
   # Cancel the runs of the last fixture first: their shims outlive the daemon.
   CUE_HOME=$E/s CUE_CONFIG=$E/c $CUE runs 2>/dev/null | awk '/running/ {print $1}' | while read r; do
     CUE_HOME=$E/s CUE_CONFIG=$E/c $CUE cancel $r >/dev/null 2>&1; done
-  kill $(cat $E/daemon.pid) 2>/dev/null; sleep 0.5
+  stop_sample $E
 fi
 rm -rf $E; mkdir -p $E/c/jobs $E/w
 export CUE_HOME=$E/s CUE_CONFIG=$E/c CUE_NO_NOTIFY=1
@@ -42,7 +44,8 @@ harness: claude-code
 model: sonnet
 policy:
   read: ["$E/w/**"]
-  commands: [ls, cat, "git log", "git diff", "go test", "go vet", "./bin/board new"]
+  # go test is not a command: the fake run's go test call shows as a refusal.
+  commands: [ls, cat, "git log", "git diff", "go vet", "./bin/board new"]
   mcp:
     - mcp__playwright__browser_navigate
     - mcp__playwright__browser_snapshot

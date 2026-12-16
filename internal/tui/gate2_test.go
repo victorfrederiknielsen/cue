@@ -46,7 +46,7 @@ func TestPreparingItemsAndHookRows(t *testing.T) {
 	if ks := itemKeys(m.data.items[0]); len(ks) != 2 || ks[0].k != "R" || ks[1].k != "d" {
 		t.Errorf("keys = %+v", ks)
 	}
-	if !strings.Contains(legend(itemLegend), "◌ preparing") {
+	if !strings.Contains(strings.Join(helpLines(120), "\n"), "◌ preparing") {
 		t.Error("the legend lacks preparing")
 	}
 

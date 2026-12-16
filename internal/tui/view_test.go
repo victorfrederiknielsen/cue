@@ -3,12 +3,14 @@ package tui
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/victorfrederiknielsen/cue/internal/client"
 	"github.com/victorfrederiknielsen/cue/internal/daemon"
@@ -591,4 +593,337 @@ func TestRunOpensAtNewestMessage(t *testing.T) {
 	if m.cur() != m.listLen()-1 {
 		t.Fatalf("the Message tab opened on row %d, want %d", m.cur(), m.listLen()-1)
 	}
+}
+
+func pressKeys(m model, keys ...string) model {
+	for _, k := range keys {
+		nm, _ := m.Update(keyMsg(k))
+		m = nm.(model)
+	}
+	return m
+}
+
+// inboxFixture has one inbox row for each of three jobs, none of them the job that the
+// Jobs tab selects.
+func inboxFixture() model {
+	m := fixture()
+	m.c = &client.Client{}
+	m.data.jobs = append(m.data.jobs, daemon.JobView{Name: "held", Loaded: true,
+		State: store.JobState{Holds: map[string]string{"budget": "over $5", "failures": "3 failed"}, Conditions: map[string]string{}}})
+	m.data.inbox = []daemon.InboxRow{
+		{Kind: "needs_you", Ref: "run:r7f3a", Job: "review-prs", Detail: "1 waiting"},
+		{Kind: "hold", Ref: "job:held", Job: "held", Detail: "failures: 3 failed"},
+		{Kind: "invalid", Ref: "job:broken", Job: "broken", Detail: "version must be 1"},
+		{Kind: "lifecycle", Ref: "lifecycle:dev", Detail: "bad file"},
+	}
+	m.job = "listen-skunk-works" // the job that the Jobs tab selected last
+	m.screen = scInbox
+	return m
+}
+
+// The job keys of the inbox act on the job of the selected row, not on the job that the
+// Jobs tab selected.
+func TestInboxKeysActOnTheRowsJob(t *testing.T) {
+	m := inboxFixture()
+	m.cursor[scInbox] = 1
+	if f := pressKeys(m, "h").form; f == nil || !strings.Contains(f.title, "Clear the failures hold of job:held") {
+		t.Fatalf("h on the hold row of held: %+v", f)
+	}
+	for _, k := range []string{"D", "g"} {
+		f := pressKeys(m, k).form
+		if f == nil || !strings.Contains(f.title, "held") || strings.Contains(f.title, "listen-skunk-works") {
+			t.Errorf("%s on the hold row of held: %+v", k, f)
+		}
+	}
+	m.cursor[scInbox] = 2
+	if f := pressKeys(m, "D").form; f == nil || !strings.Contains(f.title, "Delete job broken?") {
+		t.Fatalf("D on the invalid row of broken: %+v", f)
+	}
+	// A row with no job selects no job: the keys say so and change nothing.
+	m.cursor[scInbox] = 3
+	for _, k := range []string{"h", "D", "p", "u", "c", "e", "g", "n"} {
+		if nm := pressKeys(m, k); nm.form != nil || !strings.Contains(nm.flash, "select a job first") {
+			t.Errorf("%s on a lifecycle row: form %+v, note %q", k, nm.form, nm.flash)
+		}
+	}
+	// An empty inbox selects no job either.
+	m.data.inbox = nil
+	if nm := pressKeys(m, "D"); nm.form != nil {
+		t.Errorf("D on an empty inbox: %+v", nm.form)
+	}
+	// The Stats page has no job row under the cursor.
+	m.screen = scStats
+	if nm := pressKeys(m, "p"); !strings.Contains(nm.flash, "select a job first") {
+		t.Errorf("p on the Stats page: note %q", nm.flash)
+	}
+}
+
+// checkFits fails when a line of the screen is wider than the terminal, holds a tab, or the
+// screen is taller than the terminal.
+func checkFits(t *testing.T, name string, m model) {
+	t.Helper()
+	view := m.View()
+	lines := strings.Split(view, "\n")
+	if len(lines) > m.h {
+		t.Errorf("%s at %dx%d: %d lines:\n%s", name, m.w, m.h, len(lines), ansiRe.ReplaceAllString(view, ""))
+	}
+	for _, l := range lines {
+		if lipgloss.Width(l) > m.w || strings.ContainsAny(l, "\t\r") {
+			t.Errorf("%s at %dx%d: line of %d columns: %q", name, m.w, m.h, lipgloss.Width(l), ansiRe.ReplaceAllString(l, ""))
+		}
+	}
+}
+
+// A newline or a tab in text from a run or a gate stays on its row.
+func TestControlCharactersStayOnTheirRow(t *testing.T) {
+	m := fixture()
+	m.w, m.h = 80, 24
+	m.data.inbox = []daemon.InboxRow{
+		{Kind: "unsure", Ref: "item:i1", Job: "listen-skunk-works", Title: "two\nlines\ttab", Detail: "why\nnot\tthis"},
+		{Kind: "needs_you", Ref: "run:r7f3a", Job: "listen-skunk-works", Detail: "1 waiting",
+			Questions: []daemon.InboxQuestion{{Item: "i4k2q", Source: "s", Question: "first\nsecond\tthird"}}},
+	}
+	m.data.checks = []store.GateCheck{{At: time.Now().Unix(), Result: "items", Summary: "2 new\nand\tmore"}}
+	m.data.items = []store.Item{{ID: "i4k2q", Status: store.Waiting, SourceID: "s", Title: "a\nb", Question: "q\nr", Error: "x\ty"}}
+	for i := range m.data.jobs {
+		m.data.jobs[i].Description = "one\ntwo\tthree"
+	}
+	for _, scr := range []screen{scJobs, scInbox} {
+		m.screen = scr
+		for c := 0; c < 2; c++ {
+			m.cursor[scr] = c
+			checkFits(t, fmt.Sprintf("screen %d row %d", scr, c), m)
+		}
+	}
+	m.screen = scJob
+	for _, tb := range []tab{tabRuns, tabItems, tabChecks} {
+		m.tab = tb
+		checkFits(t, fmt.Sprintf("job tab %d", tb), m)
+	}
+	m.data.run.Items = m.data.items
+	m.data.runs[0].Title = "run\ntitle\twith tab"
+	for _, scr := range []screen{scRun, scRuns} {
+		m.screen = scr
+		checkFits(t, fmt.Sprintf("screen %d", scr), m)
+	}
+}
+
+// NO_COLOR drops the colours and keeps faint, bold, reverse video, and underline.
+func TestNoColorKeepsTheAttributes(t *testing.T) {
+	setNoColor()
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii); setPalette(true) })
+	m := fixture()
+	view := m.View()
+	for name, code := range map[string]string{"faint": "\x1b[2m", "bold": "\x1b[1m", "reverse video": "\x1b[7m"} {
+		if !strings.Contains(view, code) {
+			t.Errorf("the Jobs tab has no %s", name)
+		}
+	}
+	if regexp.MustCompile(`\x1b\[[0-9;]*(3[0-9]|38;5;[0-9]+|4[0-9])m`).MatchString(view) {
+		t.Errorf("the Jobs tab has a colour: %q", view)
+	}
+	if got := stLink.Render("t"); !strings.Contains(got, "\x1b[4") {
+		t.Errorf("a link is %q, want underlined", got)
+	}
+}
+
+// The help fits every screen size: at 80x24 j scrolls it to its last line, and every key
+// and legend shows on the way.
+func TestHelpScrollsAndFits(t *testing.T) {
+	for _, size := range [][2]int{{80, 24}, {60, 16}, {140, 50}} {
+		m := fixture()
+		m.w, m.h = size[0], size[1]
+		m = pressKeys(m, "?")
+		seen := ansiRe.ReplaceAllString(m.View(), "")
+		for i := 0; i < 60; i++ {
+			checkFits(t, fmt.Sprintf("help line %d", m.helpTop), m)
+			m = pressKeys(m, "j")
+			seen += ansiRe.ReplaceAllString(m.View(), "")
+		}
+		for _, want := range []string{"q         quit", "ctrl+s", "Colours", "dim is paused or settled", "no record of the token use", "Inbox", "Runs"} {
+			if !strings.Contains(seen, want) {
+				t.Errorf("%dx%d: the help never shows %q", m.w, m.h, want)
+			}
+		}
+		if scrolls := m.helpScroll() > 0; scrolls != strings.Contains(seen, "j/k scroll") {
+			t.Errorf("%dx%d: the help scrolls %v, but its key bar says otherwise", m.w, m.h, scrolls)
+		}
+		if m = pressKeys(m, "x"); m.help {
+			t.Errorf("%dx%d: x did not close the help", m.w, m.h)
+		}
+	}
+}
+
+// A form taller than the screen shows its title, its keys, and the focused field.
+func TestTallFormKeepsTheFocusedFieldInView(t *testing.T) {
+	var labels []string
+	for i := 1; i <= 7; i++ {
+		labels = append(labels, fmt.Sprintf("item %d\nquestion %d: %swhy %d", i, i, strings.Repeat("why ", 30), i))
+	}
+	for _, size := range [][2]int{{80, 24}, {60, 14}, {40, 10}} {
+		m := fixture()
+		m.w, m.h = size[0], size[1]
+		m.form = newForm("Reply to run r7f3a\nOne reply answers every question and resumes the run.", labels, nil, nil, func([]string) tea.Cmd { return nil })
+		for i := 0; i < 7; i++ {
+			name := fmt.Sprintf("field %d", i+1)
+			checkFits(t, name, m)
+			view := ansiRe.ReplaceAllString(m.View(), "")
+			want := []string{"Reply to run r7f3a", "[ctrl+s]", fmt.Sprintf("why %d", i+1)}
+			if m.w >= 60 {
+				want = append(want, fmt.Sprintf("question %d:", i+1))
+			}
+			for _, want := range want {
+				if !strings.Contains(view, want) {
+					t.Errorf("%dx%d %s: the form does not show %q:\n%s", m.w, m.h, name, want, view)
+				}
+			}
+			m = pressKeys(m, "tab")
+		}
+	}
+}
+
+// / filters the Gate log tab, and a setting row says setting once.
+func TestGateLogFilterAndSettingRows(t *testing.T) {
+	m := fixture()
+	m.screen, m.tab = scJob, tabChecks
+	m.data.checks = append(m.data.checks, store.GateCheck{At: time.Now().Unix() - 60, Result: "setting", Hook: "setting",
+		Summary: "setting max_runs 1 → 2 in /x/job.yaml (tui)"})
+	if n := m.listLen(); n != 3 {
+		t.Fatalf("the gate log has %d rows, want 3", n)
+	}
+	view := ansiRe.ReplaceAllString(m.View(), "")
+	if strings.Count(view, "setting") != 1 || !strings.Contains(view, "changed    max_runs 1 → 2") {
+		t.Errorf("the setting row:\n%s", view)
+	}
+	m.filter = "max_runs"
+	if n := m.listLen(); n != 1 {
+		t.Errorf("the filter max_runs keeps %d rows, want 1", n)
+	}
+	if !strings.Contains(strings.Join(m.footer(), " "), "/ filter") {
+		t.Errorf("the Gate log key bar has no / filter")
+	}
+}
+
+// Every screen fits a small terminal: no line is wider than it, and the screen is no
+// taller.
+func TestSmallScreensFit(t *testing.T) {
+	for _, size := range [][2]int{{40, 10}, {30, 8}, {20, 5}} {
+		for _, scr := range []screen{scJobs, scInbox, scJob, scRun, scRuns, scStats, scCard, scSettings} {
+			m := fixture()
+			m.w, m.h = size[0], size[1]
+			m.screen = scr
+			checkFits(t, fmt.Sprintf("screen %d", scr), m)
+		}
+		m := fixture()
+		m.w, m.h = size[0], size[1]
+		m = pressKeys(m, "?")
+		checkFits(t, "help", m)
+		m = pressKeys(fixture(), "esc")
+		m.w, m.h = size[0], size[1]
+		m.form = confirm("Pause every job?", func() tea.Cmd { return nil })
+		checkFits(t, "confirm", m)
+	}
+}
+
+// The small fixes of the QA round: each case is one finding.
+func TestSmallFixes(t *testing.T) {
+	t.Run("a limit keeps its cents", func(t *testing.T) {
+		if got := money(1.5, 7.5); got != "$1.50 of $7.50" {
+			t.Errorf("money = %q", got)
+		}
+		if got := money(1.5, 5); got != "$1.50 of $5" {
+			t.Errorf("money = %q", got)
+		}
+	})
+	t.Run("enter on the Run screen opens nothing", func(t *testing.T) {
+		m := fixture()
+		m.c = &client.Client{}
+		m = m.open(scRun)
+		depth := len(m.back)
+		if m = pressKeys(m, "enter"); m.screen != scRun || len(m.back) != depth {
+			t.Errorf("enter stacked a screen: %v, %d back", m.screen, len(m.back))
+		}
+	})
+	t.Run("x on an ended run asks nothing", func(t *testing.T) {
+		m := fixture()
+		m.c = &client.Client{}
+		m.screen = scJob
+		m.cursor[scJob] = 0 // r7f3a is done
+		if nm := pressKeys(m, "x"); nm.form != nil || !strings.Contains(nm.flash, "has ended") {
+			t.Errorf("x on a done run: form %+v, note %q", nm.form, nm.flash)
+		}
+		m.cursor[scJob] = 1 // r6d20 runs
+		if nm := pressKeys(m, "x"); nm.form == nil || !strings.Contains(nm.form.title, "Cancel run:r6d20") {
+			t.Errorf("x on a running run: %+v", nm.form)
+		}
+	})
+	t.Run("only y confirms", func(t *testing.T) {
+		m := fixture()
+		yes := false
+		m.form = confirm("Pause every job?", func() tea.Cmd { yes = true; return nil })
+		if m = pressKeys(m, "enter"); m.form == nil || yes {
+			t.Error("enter confirmed a y/n question")
+		}
+		if m = pressKeys(m, "y"); m.form != nil || !yes {
+			t.Error("y did not confirm")
+		}
+	})
+	t.Run("an empty reply keeps the form and the cursor", func(t *testing.T) {
+		m := fixture()
+		m.screen = scInbox
+		m = m.openReplyForm("r7f3a", *m.data.run)
+		m = pressKeys(m, "ctrl+s")
+		if m.form == nil || m.form.errLine == "" || m.cur() != 0 {
+			t.Fatalf("an empty reply: form %v, cursor %d", m.form != nil, m.cur())
+		}
+	})
+	t.Run("a filter that hides every row says so", func(t *testing.T) {
+		m := fixture()
+		m.screen, m.filter = scJob, "nothing-matches"
+		for tb, noun := range map[tab]string{tabRuns: "no run matches", tabItems: "no item matches", tabChecks: "no row matches"} {
+			m.tab = tb
+			if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, noun) || strings.Contains(v, "yet") {
+				t.Errorf("tab %d:\n%s", tb, v)
+			}
+		}
+	})
+	t.Run("the gate log filter works without hooks", func(t *testing.T) {
+		m := fixture()
+		m.screen, m.tab, m.filter = scJob, tabChecks, "quiet"
+		v := ansiRe.ReplaceAllString(m.View(), "")
+		if !strings.Contains(v, "0 items") || strings.Contains(v, "2 new") {
+			t.Errorf("the filter quiet:\n%s", v)
+		}
+	})
+	t.Run("a full list says it shows the newest", func(t *testing.T) {
+		m := fixture()
+		for len(m.data.runs) < topRunsLimit {
+			m.data.runs = append(m.data.runs, store.Run{ID: fmt.Sprintf("r%04d", len(m.data.runs)), Status: store.RunDone})
+		}
+		m.screen = scRuns
+		if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, fmt.Sprintf("the newest %d runs", topRunsLimit)) {
+			t.Errorf("the Runs tab:\n%s", v)
+		}
+		m.screen, m.tab = scJob, tabRuns
+		if v := ansiRe.ReplaceAllString(m.View(), ""); !strings.Contains(v, fmt.Sprintf("the newest %d runs", jobRunsLimit)) {
+			t.Errorf("the Runs tab of a job:\n%s", v)
+		}
+		m.data.runs = m.data.runs[:2]
+		if v := ansiRe.ReplaceAllString(m.View(), ""); strings.Contains(v, "the newest") {
+			t.Errorf("a short list says it is cut:\n%s", v)
+		}
+	})
+	t.Run("a long job name keeps the key bar on the screen", func(t *testing.T) {
+		m := fixture()
+		long := strings.Repeat("a", 100)
+		m.data.jobs[0].Name, m.job = long, long
+		m.w, m.h = 80, 24
+		m.screen, m.back = scRun, []screen{scJobs, scJob}
+		m.data.run.Run.Job = long
+		checkFits(t, "run of a long job", m)
+		for _, scr := range []screen{scJobs, scJob} {
+			m.screen, m.back = scr, nil
+			checkFits(t, fmt.Sprintf("screen %d of a long job", scr), m)
+		}
+	})
 }

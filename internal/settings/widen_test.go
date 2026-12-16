@@ -227,3 +227,23 @@ func TestNeedsConfirmError(t *testing.T) {
 		t.Errorf("error = %q", e)
 	}
 }
+
+// Finding J3: an empty policy.read is ./**, so the removal of the last entry widens. A change
+// from an empty list to ./** does not.
+func TestWidensRemovalOfTheLastReadEntry(t *testing.T) {
+	old := wj(func(j *job.Job) { j.Policy.Read = []string{"src/**"} })
+	got := Widens(old, wj(func(j *job.Job) { j.Policy.Read = nil }))
+	if len(got) != 1 || got[0].Text != "+ policy.read: ./**" || got[0].Says != "Runs of board can now read ./**." {
+		t.Errorf("items = %+v", got)
+	}
+	if got := Widens(wj(nil), wj(func(j *job.Job) { j.Policy.Read = []string{"./**"} })); len(got) != 0 {
+		t.Errorf("empty to ./** gave %+v", got)
+	}
+	if got := Widens(wj(func(j *job.Job) { j.Policy.Read = []string{"./**"} }), wj(nil)); len(got) != 0 {
+		t.Errorf("./** to empty gave %+v", got)
+	}
+	// Another list keeps its rule: an empty policy.write allows nothing.
+	if got := Widens(wj(func(j *job.Job) { j.Policy.Write = []string{"x"} }), wj(nil)); len(got) != 0 {
+		t.Errorf("a removal of the last write entry gave %+v", got)
+	}
+}

@@ -5,9 +5,11 @@
 set -u
 cd ${0:A:h}/..
 E=/tmp/cue-demo
+. test/sample-lib.sh
+sample_folder $E || exit 1
 export CUE_HOME=$E/s CUE_CONFIG=$E/c CUE_NO_NOTIFY=1
 if [ "${1:-}" = stop ]; then
-  [ -f $E/daemon.pid ] && kill $(cat $E/daemon.pid) 2>/dev/null
+  stop_sample $E
   pkill -f "$E/w/skill.sh" 2>/dev/null
   print "stopped the sample daemon"; exit 0
 fi

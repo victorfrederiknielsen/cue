@@ -518,7 +518,8 @@ func (s *Store) MarkGoneByID(id string) error {
 
 // Item returns one item by ID.
 func (s *Store) Item(id string) (Item, error) {
-	return scanItem(s.DB.QueryRow(`SELECT `+itemCols+` FROM items WHERE id=?`, id))
+	it, err := scanItem(s.DB.QueryRow(`SELECT `+itemCols+` FROM items WHERE id=?`, id))
+	return it, notFound(err, "item", id)
 }
 
 // ItemBySource returns one item by its source ID.

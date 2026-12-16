@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -146,8 +147,12 @@ func statuses(list []fanResult) string {
 	return strings.Join(s, " ")
 }
 
+// bodySeq makes each test body new, as the bodies of GitHub's deliveries are: a body that
+// a job took before is a replay.
+var bodySeq atomic.Int64
+
 func pushBody(ref string) []byte {
-	b, _ := json.Marshal(map[string]any{"ref": ref, "repository": map[string]any{"full_name": "o/r"}})
+	b, _ := json.Marshal(map[string]any{"ref": ref, "after": bodySeq.Add(1), "repository": map[string]any{"full_name": "o/r"}})
 	return b
 }
 
@@ -212,8 +217,10 @@ func TestFanOutAttacks(t *testing.T) {
 		if c2 != 404 || r2 != one {
 			t.Errorf("unknown job: %d %+v, fan-out: %+v", c2, r2, one)
 		}
+		// Each refusal writes one rejected row for the job *: the unknown job does the same work.
 		ds, _ := d.Store.Deliveries("*", 5)
-		if len(ds) != 1 || ds[0].Status != store.DeliveryRejected || !strings.Contains(ds[0].Detail, "bad signature") {
+		if len(ds) != 2 || ds[1].Status != store.DeliveryRejected || !strings.Contains(ds[1].Detail, "bad signature") ||
+			ds[0].Status != store.DeliveryRejected || ds[0].Detail != "no job with trigger.webhook: nope" {
 			t.Errorf("delivery rows = %+v", ds)
 		}
 		if d.Store.PendingDeliveries("council") != 0 {

@@ -52,8 +52,11 @@ type Context struct {
 	CueHome string
 	// CueConfig is cue's config folder, which CUE_CONFIG can move. A run never writes
 	// there and never reads its daemon.env. Empty means no check.
-	CueConfig    string
-	ItemDirs     []string
+	CueConfig string
+	ItemDirs  []string
+	// GateFiles are the gate files of the loaded jobs and the files and folders that they
+	// load (gate.ProtectedFiles). A run never writes them, or anything below them.
+	GateFiles    []string
 	CueBin       string
 	Home         string
 	Secrets      map[string]string // name to value, for the scan
@@ -245,10 +248,10 @@ func decidePath(p string, globs []string, what string, ctx *Context, isRead bool
 	inRunDir := runDir != "" && within(abs, runDir)
 	if ctx.CueConfig != "" {
 		cfg := canon(ctx.CueConfig)
-		if !isRead && within(abs, cfg) {
+		if !isRead && withinFold(abs, cfg) {
 			return deny(what, "%s is in cue's config folder", p)
 		}
-		if isRead && abs == filepath.Join(cfg, "daemon.env") {
+		if isRead && foldPath(abs) == foldPath(filepath.Join(cfg, "daemon.env")) {
 			return deny(what, "%s is an always-denied path", p)
 		}
 	}
@@ -256,8 +259,7 @@ func decidePath(p string, globs []string, what string, ctx *Context, isRead bool
 		return d
 	}
 	for _, g := range job.AlwaysDeniedPaths {
-		ga := resolve(g, ctx.Cwd, ctx.Home)
-		if globMatch(ga, raw) || globMatch(canonGlob(ga), abs) {
+		if deniedMatch(resolve(g, ctx.Cwd, ctx.Home), raw, abs) {
 			if isRead && inRunDir {
 				return allow("run dir")
 			}
@@ -265,11 +267,8 @@ func decidePath(p string, globs []string, what string, ctx *Context, isRead bool
 		}
 	}
 	if !isRead {
-		for _, g := range AlwaysDeniedWrites {
-			ga := resolve(g, ctx.Cwd, ctx.Home)
-			if globMatch(ga, raw) || globMatch(canonGlob(ga), abs) {
-				return deny(what, "%s is never writable by a run", p)
-			}
+		if why := neverWritable(raw, abs, ctx); why != "" {
+			return deny(what, "%s %s", p, why)
 		}
 	}
 	if isRead && inRunDir {
@@ -291,13 +290,27 @@ func decidePath(p string, globs []string, what string, ctx *Context, isRead bool
 	return deny(what, "%s is not in policy.%s", p, what)
 }
 
+// PolicyWrites returns the entry of policy.write that matches an absolute path, or "". It
+// reads the globs as the guard does, from the job's cwd and the home folder, and ignores the
+// never-writable lists.
+func PolicyWrites(pol job.Policy, cwd, home, p string) string {
+	abs := canon(p)
+	for _, g := range pol.Write {
+		ga := canonGlob(resolve(g, cwd, home))
+		if globMatch(ga, abs) || within(abs, strings.TrimSuffix(strings.TrimSuffix(ga, "/**"), "**")) && strings.HasSuffix(g, "**") {
+			return g
+		}
+	}
+	return ""
+}
+
 // decideCueHome decides a path in cue's state folder. A run may read its run folder and
 // its item folders, and write only to <item folder>/out. The path is canonical, so a
 // symlink is judged by its target, and an out folder that is a symlink does not count:
 // the rule compares with canon(item folder)+"/out". A file with more than one link in an
 // item folder is refused, because a hard link hides its other name from canon.
 func decideCueHome(p, abs, what string, ctx *Context, isRead, inRunDir bool) (Decision, bool) {
-	if ctx.CueHome == "" || !within(abs, canon(ctx.CueHome)) {
+	if ctx.CueHome == "" || !withinFold(abs, canon(ctx.CueHome)) {
 		return Decision{}, false
 	}
 	for _, d := range ctx.ItemDirs {
@@ -312,7 +325,7 @@ func decideCueHome(p, abs, what string, ctx *Context, isRead, inRunDir bool) (De
 			if strings.HasPrefix(g, "~/.local/state/cue") {
 				continue
 			}
-			if globMatch(resolve(g, ctx.Cwd, ctx.Home), abs) {
+			if deniedMatch(resolve(g, ctx.Cwd, ctx.Home), abs, abs) {
 				return deny(what, "%s is an always-denied path", p), true
 			}
 		}
@@ -320,11 +333,8 @@ func decideCueHome(p, abs, what string, ctx *Context, isRead, inRunDir bool) (De
 			return allow("item dir"), true
 		}
 		if within(abs, filepath.Join(dc, "out")) {
-			for _, g := range AlwaysDeniedWrites {
-				ga := resolve(g, ctx.Cwd, ctx.Home)
-				if globMatch(ga, abs) {
-					return deny(what, "%s is never writable by a run", p), true
-				}
+			if why := neverWritable(abs, abs, ctx); why != "" {
+				return deny(what, "%s %s", p, why), true
 			}
 			return allow("item out"), true
 		}
@@ -343,16 +353,12 @@ func decideCueHome(p, abs, what string, ctx *Context, isRead, inRunDir bool) (De
 			if strings.HasPrefix(g, "~/.local/state/cue") {
 				continue
 			}
-			ga := resolve(g, ctx.Cwd, ctx.Home)
-			if globMatch(ga, abs) || globMatch(canonGlob(ga), abs) {
+			if deniedMatch(resolve(g, ctx.Cwd, ctx.Home), abs, abs) {
 				return deny(what, "%s is an always-denied path", p), true
 			}
 		}
-		for _, g := range AlwaysDeniedWrites {
-			ga := resolve(g, ctx.Cwd, ctx.Home)
-			if globMatch(ga, abs) || globMatch(canonGlob(ga), abs) {
-				return deny(what, "%s is never writable by a run", p), true
-			}
+		if why := neverWritable(abs, abs, ctx); why != "" {
+			return deny(what, "%s %s", p, why), true
 		}
 		return allow("run tmp"), true
 	}
@@ -417,6 +423,34 @@ func resolve(p, cwd, home string) string {
 func within(p, dir string) bool {
 	dir = filepath.Clean(dir)
 	return p == dir || strings.HasPrefix(p, dir+string(filepath.Separator))
+}
+
+// neverWritable returns why a run may never write a path, or "": the path matches
+// job.NeverWritable for the policy, or it is a gate file of a loaded job, or below one
+// (Context.GateFiles). raw is the path as given and abs is its canonical form.
+func neverWritable(raw, abs string, ctx *Context) string {
+	for _, g := range job.NeverWritable(ctx.Policy) {
+		if deniedMatch(resolve(g, ctx.Cwd, ctx.Home), raw, abs) {
+			return "is never writable by a run"
+		}
+	}
+	for _, f := range ctx.GateFiles {
+		if withinFold(abs, canon(f)) || withinFold(raw, f) {
+			return "is a gate file of a job; the daemon runs it outside the sandbox"
+		}
+	}
+	return ""
+}
+
+// withinFold is within with the letter case folded where the file system folds it
+// (foldPath).
+func withinFold(p, dir string) bool { return within(foldPath(p), foldPath(dir)) }
+
+// deniedMatch reports whether the glob of a deny list matches a path, as given (raw) or
+// canonical (abs). It folds the letter case where the file system folds it (foldPath), so
+// .ENV matches **/.env on macOS.
+func deniedMatch(glob, raw, abs string) bool {
+	return globMatch(foldPath(glob), foldPath(raw)) || globMatch(foldPath(canonGlob(glob)), foldPath(abs))
 }
 
 // GlobMatch matches a path against a glob with *, ?, and **, by the guard's rules.

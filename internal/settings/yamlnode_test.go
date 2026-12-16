@@ -279,3 +279,26 @@ func FuzzSetNodeRoundTrip(f *testing.F) {
 		}
 	})
 }
+
+// An entry that the old list quotes keeps its quotes in the new list.
+func TestSetNodeKeepsTheQuotesOfAnEntry(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"a flow list", "policy:\n  commands: [\"gh pr view\", 'gh pr diff', ls]\n",
+			"policy:\n  commands: [\"gh pr view\", 'gh pr diff', ls, git log]\n"},
+		{"a block list", "policy:\n  commands:\n    - \"gh pr view\"\n    - 'it''s'\n",
+			"policy:\n  commands:\n    - \"gh pr view\"\n    - 'it''s'\n    - git log\n"},
+	}
+	for _, c := range cases {
+		var m map[string]any
+		yaml.Unmarshal([]byte(c.in), &m)
+		old, _ := yamlAt(m, []string{"policy", "commands"})
+		entries, _ := stringList(old)
+		out, err := SetNode([]byte(c.in), []string{"policy", "commands"}, ListNode(append(entries, "git log")))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if string(out) != c.want {
+			t.Errorf("%s:\n%s\nwant:\n%s", c.name, out, c.want)
+		}
+	}
+}

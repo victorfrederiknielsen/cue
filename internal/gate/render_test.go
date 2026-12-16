@@ -331,9 +331,16 @@ func TestRenderStopsAtTheOutputLimit(t *testing.T) {
 func TestRenderFailsWhenTwoRendersDiffer(t *testing.T) {
 	needNode(t)
 	for name, body := range map[string]string{
-		"date":   "export default { version: 1, skill: Date.now() > 1000000000000 ? \"a\" : \"b\" };\n",
-		"random": "export default { version: 1, skill: Math.random() > 0.5 ? \"a\" : \"b\", x: Math.random() };\n",
-		"ci":     "export default { version: 1, skill: process.env.CI ? \"a\" : \"b\" };\n",
+		"date":    "export default { version: 1, skill: Date.now() > 1000000000000 ? \"a\" : \"b\" };\n",
+		"random":  "export default { version: 1, skill: Math.random() > 0.5 ? \"a\" : \"b\", x: Math.random() };\n",
+		"ci":      "export default { version: 1, skill: process.env.CI ? \"a\" : \"b\" };\n",
+		"year":    "export default { version: 1, skill: String(new Date().getFullYear()) };\n",
+		"month":   "export default { version: 1, skill: String(new Date().getUTCMonth()) };\n",
+		"home":    "export default { version: 1, skill: String(process.env.HOME) };\n",
+		"user":    "export default { version: 1, skill: String(process.env.USER) + String(process.env.LOGNAME) };\n",
+		"os home": "import { homedir } from \"node:os\";\nexport default { version: 1, skill: homedir() };\n",
+		"os user": "import { userInfo } from \"node:os\";\nexport default { version: 1, skill: userInfo().username + userInfo().homedir };\n",
+		"host":    "import os from \"node:os\";\nexport default { version: 1, skill: os.hostname() };\n",
 	} {
 		dir := jobsDir(t, map[string]string{"x.job.ts": body})
 		_, err := Render(context.Background(), filepath.Join(dir, "x.job.ts"), os.Environ(), RenderOptions{})
@@ -381,11 +388,12 @@ func TestRenderRefusesASymlinkOutOfTheFolder(t *testing.T) {
 
 func TestRenderKeepsTheOldJobFileOnFailure(t *testing.T) {
 	needNode(t)
-	dir := jobsDir(t, map[string]string{"x.job.ts": "export default { version: 1, bogus: 1 };\n", "x.yaml": plainTwin})
+	old := "# source x.job.ts sha256:00\n" + plainTwin
+	dir := jobsDir(t, map[string]string{"x.job.ts": "export default { version: 1, bogus: 1 };\n", "x.yaml": old})
 	if _, err := WriteJobFile(context.Background(), filepath.Join(dir, "x.job.ts"), os.Environ(), RenderOptions{}); err == nil {
 		t.Fatal("an unknown key rendered")
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != plainTwin {
+	if b, _ := os.ReadFile(filepath.Join(dir, "x.yaml")); string(b) != old {
 		t.Fatalf("the old job file changed:\n%s", b)
 	}
 	entries, _ := os.ReadDir(dir)

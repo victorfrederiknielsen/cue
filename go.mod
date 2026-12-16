@@ -2,7 +2,7 @@ module github.com/victorfrederiknielsen/cue
 
 go 1.26.0
 
-toolchain go1.26.10
+toolchain go1.26.12
 
 require (
 	github.com/charmbracelet/bubbles v0.21.0

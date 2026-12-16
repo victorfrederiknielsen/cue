@@ -1,7 +1,7 @@
 // Tests app-token.sh against a local server that plays GitHub's API.
 import { test as nodeTest } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createServer, type IncomingMessage } from "node:http";
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { mkdtempSync, writeFileSync, chmodSync } from "node:fs";
@@ -97,6 +97,20 @@ test("signs a JWT that GitHub accepts", async () => {
   const v = createVerify("RSA-SHA256");
   v.update(`${h}.${p}`);
   assert.ok(v.verify(publicKey, b64url(sig)), "the signature does not verify");
+});
+
+test("keeps the JWT out of the argument list of every process", async () => {
+  // The server reads the process table while curl waits for the answer.
+  let ps = "";
+  const r = await run((s) => {
+    if (!ps) ps = execFileSync("ps", ["-A", "-ww", "-o", "args="], { encoding: "utf8" });
+    return github(s);
+  });
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(ps, /\/repos\/owner\/repo\/installation/, "the process table did not show curl");
+  const sig = r.seen[0].auth.split(".")[2];
+  assert.ok(sig && sig.length > 20, `no JWT in ${r.seen[0].auth}`);
+  assert.ok(!ps.includes(sig), "the JWT is in an argument list");
 });
 
 test("asks for one repository and only the permissions the jobs need", async () => {

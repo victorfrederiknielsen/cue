@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -367,5 +368,25 @@ func TestWhyOfADaemon(t *testing.T) {
 		if _, err := d.Why(ref); err == nil {
 			t.Errorf("%q gave no error", ref)
 		}
+	}
+}
+
+// A failed prepare counts as an attempt of the item, not as a hook try, so the tries of a
+// failing prepare hook are the item's attempts.
+func TestWhyCountsTheTriesOfAFailedPrepare(t *testing.T) {
+	in := itemIn(store.Preparing, func(w *whyItem) {
+		w.item.Hook, w.item.HookError, w.item.Attempts = "prepare", "prepare failed: exit 1", 2
+	})
+	w := explain(in, whyNow)
+	if w.Cause != CauseBroken || !slices.Contains(w.Evidence, "2 tries") {
+		t.Fatalf("cause %q, evidence %q; want broken with 2 tries", w.Cause, w.Evidence)
+	}
+	in = itemIn(store.Preparing, func(w *whyItem) { w.item.Hook, w.item.Attempts = "prepare", 1 })
+	if w := explain(in, whyNow); !slices.Contains(w.Evidence, "1 try") {
+		t.Fatalf("a prepare that waits for its next try: evidence %q", w.Evidence)
+	}
+	in = itemIn(store.Unsure, func(w *whyItem) { w.item.Hook, w.item.HookError, w.item.HookAttempts = "ended", "boom", 5 })
+	if w := explain(in, whyNow); !slices.Contains(w.Evidence, "5 tries") {
+		t.Fatalf("an ended hook counts its own tries: evidence %q", w.Evidence)
 	}
 }

@@ -1,15 +1,26 @@
 #!/bin/zsh
-# Checks webhook triggers end to end on an isolated daemon in /tmp/cue-hook: signed
-# GitHub-style requests with curl, and cue fire. It never touches your own daemon.
-# Keep the daemon for a look in the TUI with KEEP=1; stop it with: kill $(cat /tmp/cue-hook/daemon.pid)
+# Checks webhook triggers end to end on an isolated daemon in a new folder
+# /tmp/cue-hook.XXXXXX: signed GitHub-style requests with curl, and cue fire. It never
+# touches your own daemon. Keep the daemon and the folder for a look in the TUI with KEEP=1;
+# the script prints the folder and the command that stops the daemon.
 set -u
 cd ${0:A:h}/..
-E=/tmp/cue-hook
 PORT=${PORT:-7461}
 CUE=$PWD/bin/cue
 go build -o $CUE ./cmd/cue || exit 1
-[ -f $E/daemon.pid ] && kill $(cat $E/daemon.pid) 2>/dev/null; sleep 0.5
-rm -rf $E; mkdir -p $E/c/jobs $E/w
+# The folder is short: the daemon's socket path has a limit of 104 bytes on macOS.
+E=$(mktemp -d /tmp/cue-hook.XXXXXX) || exit 1
+DPID=
+cleanup() {
+  if [ -n "${KEEP:-}" ]; then
+    print "kept $E; stop the daemon with: kill $DPID"
+  else
+    [ -n "$DPID" ] && { kill $DPID 2>/dev/null; sleep 0.5 }
+    rm -rf $E
+  fi
+}
+trap cleanup EXIT
+mkdir -p $E/c/jobs $E/w
 export CUE_HOME=$E/s CUE_CONFIG=$E/c CUE_NO_NOTIFY=1 CUE_HOOK_SECRET=s3cret
 PATH=$(dirname $CUE):$PATH
 wait_for() { for i in {1..$(( $1 * 5 ))}; do eval "$2" && return 0; sleep 0.2; done; return 1 }
@@ -92,7 +103,7 @@ EOF
 
 $CUE validate | sed 's/^/  /'
 $CUE daemon > $E/daemon.out 2>&1 &
-print $! > $E/daemon.pid
+DPID=$!
 wait_for 5 "$CUE jobs >/dev/null 2>&1" || { cat $E/daemon.out; exit 1 }
 for j in pr-review on-push; do $CUE resume job:$j >/dev/null; done
 wait_for 5 "curl -s -o /dev/null http://127.0.0.1:$PORT/" || { bad "listener is not up"; cat $E/s/daemon.log; exit 1 }
@@ -114,11 +125,16 @@ PR='{"action":"opened","pull_request":{"number":12,"draft":false},"repository":{
 print "\n== pr-review: a job without a gate"
 expect "signed pull_request" 202 "$(send pr-review pull_request d-1 $PR)"
 expect "same delivery again" 202 "$(send pr-review pull_request d-1 $PR)"
-expect "new delivery, same PR" 200 "$(send pr-review pull_request d-2 $PR)"
+expect "same body, new delivery ID" 202 "$(send pr-review pull_request d-1b $PR)"
+expect "new delivery, same PR" 200 "$(send pr-review pull_request d-2 ${PR/opened/synchronize})"
 expect "draft PR" 200 "$(send pr-review pull_request d-3 ${PR/false/true})"
 expect "ping event" 200 "$(send pr-review ping d-4 '{"zen":"hi"}')"
 expect "bad signature" 404 "$(send pr-review pull_request d-5 $PR X-Hub-Signature-256 wrong)"
 expect "unknown job" 404 "$(send nope pull_request d-6 $PR)"
+code=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is -X POST "http://127.0.0.1:$PORT/hooks/../jobs/pr-review/pause")
+[ "$code" = 404 ] && ok "a path with .. → 404" || bad "a path with ..: want 404, got $code"
+long=$(printf "x%.0s" {1..201})
+expect "delivery ID over 200 bytes" 400 "$(send pr-review pull_request $long $PR)"
 expect "param fails its pattern" 422 "$(send pr-review pull_request d-7 ${PR/12/\"12;rm\"})"
 big=$(python3 -c 'print("{\"x\":\"" + "a"*1100000 + "\"}")')
 expect "body over 1 MB" 413 "$(send pr-review pull_request d-8 $big)"
@@ -147,7 +163,9 @@ sed "s|$E/w/gate.sh|$E/w/slow-gate.sh|" $E/c/jobs/on-push.yaml > $E/c/jobs/on-pu
 sleep 1.5
 : > $E/w/gate-input.json
 for n in 4 5 6 7; do send on-push push p-$n "{\"after\":\"sha$n\"}" X-Cue-Signature >/dev/null; sleep 0.3; done
-wait_for 15 "[ \$(grep -c 'push:sha' $E/w/ran.txt 2>/dev/null) -ge 7 ]" && ok "four more pushes ran" || bad "pushes 4-7 did not run"
+# A job gets one webhook check a minute (webhookCheckGap), so the second check can wait up
+# to a minute after the first. The resync after the start can come sooner.
+wait_for 75 "[ \$(grep -c 'push:sha' $E/w/ran.txt 2>/dev/null) -ge 7 ]" && ok "four more pushes ran" || bad "pushes 4-7 did not run"
 print "  with a 2s gate:"; gate_log
 [ $(wc -l < $E/w/gate-input.json) -lt 4 ] && ok "four deliveries took fewer than four gate checks" || bad "no batching"
 
@@ -155,6 +173,6 @@ print "\n== cue items, cue runs"
 $CUE items | sed 's/^/  /'
 $CUE runs | sed 's/^/  /' | head -8
 
-if [ -z "${KEEP:-}" ]; then kill $(cat $E/daemon.pid); fi
+# The trap stops the daemon and removes the folder, unless KEEP is set.
 print
 [ $fails = 0 ] && print "all webhook checks passed" || { print "$fails failed"; exit 1 }

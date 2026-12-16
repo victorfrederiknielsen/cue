@@ -31,7 +31,7 @@ func TestInstallRecordFrom(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		args := append([]string{"lifecycle:flow", "--from", src}, form(other)...)
+		args := append([]string{"lifecycle:flow", "--from", src, "--yes"}, form(other)...)
 		got := captureStdout(t, func() { err = cmdInstall(c, &out{}, args) })
 		if err != nil {
 			t.Fatalf("install: %v\n%s", err, got)
@@ -55,7 +55,7 @@ func TestInstallRecordFromIsChecked(t *testing.T) {
 	for _, bad := range []string{"relative/dir", good + "/../x", filepath.Join(good, "missing"), good + "/./sub"} {
 		var err error
 		captureStdout(t, func() {
-			err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src, "--record-from", bad})
+			err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src, "--record-from", bad, "--yes"})
 		})
 		if err == nil {
 			t.Errorf("--record-from %q is accepted", bad)

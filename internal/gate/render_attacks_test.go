@@ -60,11 +60,18 @@ func TestAttackRenderSeesNoModelKey(t *testing.T) {
 	}
 }
 
-// renderEnv drops the model variables and keeps the others that CleanEnv keeps.
+// renderEnv drops the model variables, HOME, USER, and LOGNAME, and keeps the others that
+// CleanEnv keeps. passEnv gives each pass its own HOME, USER, and LOGNAME.
 func TestRenderEnvDropsModelVariables(t *testing.T) {
-	got := renderEnv([]string{"PATH=/bin", "HOME=/h", "ANTHROPIC_API_KEY=x", "CLAUDE_CODE_X=y", "CLAUDE_CONFIG_DIR=z", "OTHER=1"})
-	if strings.Join(got, " ") != "PATH=/bin HOME=/h" {
+	got := renderEnv([]string{"PATH=/bin", "HOME=/h", "USER=u", "LOGNAME=u", "LANG=C", "ANTHROPIC_API_KEY=x", "CLAUDE_CODE_X=y", "CLAUDE_CONFIG_DIR=z", "OTHER=1"})
+	if strings.Join(got, " ") != "PATH=/bin LANG=C" {
 		t.Fatalf("got %v", got)
+	}
+	if got := strings.Join(passEnv("/k", 0), " "); got != "HOME=/k/home-0 USER=cue-render-0 LOGNAME=cue-render-0" {
+		t.Fatalf("pass 0: %s", got)
+	}
+	if got := strings.Join(passEnv("/k", 1), " "); got != "HOME=/k/home-1 USER=cue-render-1 LOGNAME=cue-render-1 CI=1" {
+		t.Fatalf("pass 1: %s", got)
 	}
 }
 

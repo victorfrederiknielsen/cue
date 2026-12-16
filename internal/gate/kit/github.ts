@@ -1,4 +1,4 @@
-// cue gate kit 12: the git and GitHub base of a gate. Imports only node: modules and ./gate.ts.
+// cue gate kit 13: the git and GitHub base of a gate. Imports only node: modules and ./gate.ts.
 // `cue gate init` writes this file to <gate dir>/.cue/github.ts. Do not edit it.
 // A gate imports it only when it needs git or GitHub:  import { github, fetchBranch } from "./.cue/github.ts"
 //

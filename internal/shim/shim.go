@@ -3,6 +3,8 @@ package shim
 
 import (
 	"bufio"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,8 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -48,14 +52,19 @@ type shim struct {
 	// progressN counts the progress entries in the journal.
 	progressN int
 	reason    string // why the shim stopped the harness: canceled, timeout, probe
-	harness   *exec.Cmd
-	pgid      int
+	// ended is set when the harness has exited. A stop after that changes nothing.
+	ended   bool
+	harness *exec.Cmd
+	pgid    int
 	// secrets holds every value of a secret that the run got, for the secret scan. The
 	// current value is under the secret's name; earlier ones under "<name> (earlier N)".
-	secrets  map[string]string
-	earlier  int
-	source   SecretSource
-	stopOnce sync.Once
+	secrets map[string]string
+	earlier int
+	source  SecretSource
+	// selfExe is the executable file of the shim, the cue binary, at the start of the run.
+	selfExe os.FileInfo
+	// caller checks the process on the other end of a socket; tests replace it.
+	caller func(pid int, ok func(args []string) bool) error
 }
 
 type grantState struct {
@@ -74,6 +83,11 @@ func Run(dir string, secrets SecretSource) int {
 		s.log.Printf("read spec: %v", err)
 		return 2
 	}
+	// The shim handles a stop signal until it has written the exit record, so a cancel
+	// during the start or the cleanup does not kill it before the record.
+	stopSigs := s.handleSignals()
+	defer stopSigs()
+	s.selfExe, _ = proc.ExeFile(os.Getpid())
 	if err := s.openJournal(); err != nil {
 		s.log.Printf("journal: %v", err)
 		return 2
@@ -96,9 +110,9 @@ func Run(dir string, secrets SecretSource) int {
 	}
 	s.gctx = &guard.Context{
 		Policy: s.spec.Policy, Cwd: s.spec.Dir, RunDir: dir, CueBin: s.spec.CueBin,
-		CueHome: s.spec.CueHome, CueConfig: s.spec.CueConfig, ItemDirs: s.spec.ItemDirs,
+		CueHome: s.spec.CueHome, CueConfig: s.spec.CueConfig, ItemDirs: s.spec.ItemDirs, GateFiles: s.spec.GateFiles,
 		Secrets: s.secrets, Items: len(s.spec.Items), EgressByItem: map[string]int{},
-		NewGrantID: func() string { return "g" + fmt.Sprint(time.Now().UnixNano()%1_000_000_000) },
+		NewGrantID: newGrantID,
 	}
 
 	rl, err := listen(protocol.ReportSock(dir))
@@ -120,6 +134,14 @@ func Run(dir string, secrets SecretSource) int {
 
 	status, sig, stderrTail, startErr := s.runHarness()
 	if startErr != nil {
+		var se *startError
+		if errors.As(startErr, &se) {
+			s.mu.Lock()
+			if s.reason == "" {
+				s.reason = se.reason
+			}
+			s.mu.Unlock()
+		}
 		s.exit(-1, "", "start: "+startErr.Error(), false)
 		return 1
 	}
@@ -201,10 +223,10 @@ func (s *shim) serve(l net.Listener, h func(protocol.Request, int) protocol.Resp
 	}
 }
 
-func (s *shim) handleReport(req protocol.Request, _ int) protocol.Response {
+func (s *shim) handleReport(req protocol.Request, pid int) protocol.Response {
 	switch req.Op {
 	case "grant":
-		return s.handleGrant(req)
+		return s.handleGrant(req, pid)
 	case "report":
 	default:
 		return protocol.Response{Error: "unknown op " + req.Op}
@@ -301,9 +323,13 @@ func (s *shim) goneItems() []string {
 	return out
 }
 
-func (s *shim) handleGuard(req protocol.Request, _ int) protocol.Response {
+func (s *shim) handleGuard(req protocol.Request, pid int) protocol.Response {
 	if req.Op != "guard" || req.Call == nil {
 		return protocol.Response{Error: "bad guard request"}
+	}
+	if err := s.checkCaller(pid, isHookArgs); err != nil {
+		s.log.Printf("guard request refused: %v", err)
+		return protocol.Response{Error: "only the guard hook may ask the guard"}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -317,7 +343,7 @@ func (s *shim) handleGuard(req protocol.Request, _ int) protocol.Response {
 	if d.Allow {
 		dec = "allow"
 	}
-	e := protocol.Entry{Type: protocol.EGuard, Tool: req.Call.Tool, Input: clip(string(in), 4000), Agent: req.Call.AgentType,
+	e := protocol.Entry{Type: protocol.EGuard, Tool: req.Call.Tool, Input: clip(redact(string(in), s.secrets), 4000), Agent: req.Call.AgentType,
 		Decision: dec, Rule: d.Rule, Reason: d.Reason, Item: s.gctx.CurrentItem}
 	if d.Egress {
 		e.Verb = "egress"
@@ -340,7 +366,9 @@ func (s *shim) handleGuard(req protocol.Request, _ int) protocol.Response {
 	return protocol.Response{OK: true, Decision: &d}
 }
 
-func (s *shim) handleGrant(req protocol.Request) protocol.Response {
+// handleGrant gives the secret of a grant to the cue exec process that the guard's rewrite
+// started. The first request spends the grant, also when a check refuses it.
+func (s *shim) handleGrant(req protocol.Request, pid int) protocol.Response {
 	s.mu.Lock()
 	g, ok := s.grants[req.Grant]
 	switch {
@@ -354,16 +382,20 @@ func (s *shim) handleGrant(req protocol.Request) protocol.Response {
 		s.mu.Unlock()
 		return protocol.Response{Error: "grant expired"}
 	}
-	var argv []string
-	json.Unmarshal([]byte(req.Command), &argv)
-	if strings.Join(argv, "\x00") != strings.Join(g.words, "\x00") {
-		s.mu.Unlock()
-		return protocol.Response{Error: "the command does not match the grant"}
-	}
 	g.used = true
 	s.grants[req.Grant] = g
 	name := g.g.Secret
 	s.mu.Unlock()
+
+	var argv []string
+	if json.Unmarshal([]byte(req.Command), &argv) != nil || !slices.Equal(argv, g.words) {
+		s.log.Printf("grant %s refused: the command does not match", req.Grant)
+		return protocol.Response{Error: "the command does not match the grant"}
+	}
+	if err := s.checkCaller(pid, func(args []string) bool { return isExecArgs(args, req.Grant, g.words) }); err != nil {
+		s.log.Printf("grant %s refused: %v", req.Grant, err)
+		return protocol.Response{Error: "only the cue exec of the grant may use it"}
+	}
 
 	// The value comes fresh from the daemon at each grant, so a refreshed token reaches
 	// the call. A command source can take seconds; the lock is not held meanwhile.
@@ -387,6 +419,77 @@ func (s *shim) handleGrant(req protocol.Request) protocol.Response {
 	s.secrets[name] = v
 	s.writeLocked(protocol.Entry{Type: protocol.EGrant, Text: name, Rule: req.Grant})
 	return protocol.Response{OK: true, Secret: v, Name: name}
+}
+
+// newGrantID returns a grant ID with 128 random bits.
+func newGrantID() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	return "g" + hex.EncodeToString(b)
+}
+
+// redact replaces each secret value in text, as the secret scan finds it, with the
+// secret's name.
+func redact(text string, secrets map[string]string) string {
+	names := make([]string, 0, len(secrets))
+	for n, v := range secrets {
+		if len(v) >= 6 {
+			names = append(names, n)
+		}
+	}
+	// A longer value goes first, so a value that holds another one is replaced whole.
+	sort.Slice(names, func(i, j int) bool { return len(secrets[names[i]]) > len(secrets[names[j]]) })
+	for _, n := range names {
+		text = strings.ReplaceAll(text, secrets[n], "[secret "+n+"]")
+	}
+	return text
+}
+
+// checkCaller checks that the process pid runs the cue binary with arguments that ok
+// accepts.
+func (s *shim) checkCaller(pid int, ok func(args []string) bool) error {
+	if s.caller != nil {
+		return s.caller(pid, ok)
+	}
+	if pid <= 0 {
+		return errors.New("the caller is not known")
+	}
+	exe, err := proc.ExeFile(pid)
+	if err != nil {
+		return fmt.Errorf("process %d: %v", pid, err)
+	}
+	if !s.isCue(exe) {
+		return fmt.Errorf("process %d does not run cue", pid)
+	}
+	args, err := proc.Args(pid)
+	if err != nil {
+		return fmt.Errorf("process %d: %v", pid, err)
+	}
+	if !ok(args) {
+		return fmt.Errorf("process %d runs cue with other arguments", pid)
+	}
+	return nil
+}
+
+// isCue reports whether exe is the cue binary: the file that the shim runs, or the file
+// at the spec's cue path, which an update can have replaced.
+func (s *shim) isCue(exe os.FileInfo) bool {
+	if s.selfExe != nil && os.SameFile(exe, s.selfExe) {
+		return true
+	}
+	if s.spec.CueBin == "" {
+		return false
+	}
+	fi, err := os.Stat(s.spec.CueBin)
+	return err == nil && os.SameFile(exe, fi)
+}
+
+// isHookArgs accepts the arguments of cue hook.
+func isHookArgs(args []string) bool { return len(args) == 2 && args[1] == "hook" }
+
+// isExecArgs accepts the arguments of the guard's rewrite: cue exec --grant <id> -- <words>.
+func isExecArgs(args []string, id string, words []string) bool {
+	return len(args) > 5 && slices.Equal(args[1:5], []string{"exec", "--grant", id, "--"}) && slices.Equal(args[5:], words)
 }
 
 // freshSecret gets the current value of a secret from the source, or the value from the
@@ -417,6 +520,9 @@ func (s *shim) runHarness() (status int, sig string, stderrTail string, err erro
 	sp := s.spec
 	if len(sp.Argv) == 0 {
 		return 0, "", "", errors.New("empty command")
+	}
+	if err := checkCwd(sp.Dir); err != nil {
+		return 0, "", "", err
 	}
 	cmd := exec.Command(sp.Argv[0], sp.Argv[1:]...)
 	cmd.Dir = sp.Dir
@@ -458,10 +564,18 @@ func (s *shim) runHarness() (status int, sig string, stderrTail string, err erro
 			s.pumpEvents(out, ef)
 		}()
 	}
-	if err := cmd.Start(); err != nil {
-		return 0, "", "", err
-	}
+	// A stop that came before the start is checked under the same lock as the start, so
+	// either the harness never starts or stop sees it.
 	s.mu.Lock()
+	if s.reason != "" {
+		s.mu.Unlock()
+		s.log.Printf("not started: %s", s.reason)
+		return -1, "", "", nil
+	}
+	if err := cmd.Start(); err != nil {
+		s.mu.Unlock()
+		return 0, "", "", commandError(sp.Argv[0], err)
+	}
 	s.harness = cmd
 	s.startedAt = time.Now()
 	if !sp.Interactive {
@@ -472,23 +586,7 @@ func (s *shim) runHarness() (status int, sig string, stderrTail string, err erro
 	s.mu.Unlock()
 	s.write(protocol.Entry{Type: protocol.EStart, PID: hp.PID, Procs: []protocol.Proc{hp}})
 
-	sigs := make(chan os.Signal, 2)
-	if sp.Interactive {
-		// Ctrl-C belongs to the attached harness, not to the shim.
-		signal.Ignore(syscall.SIGINT)
-		signal.Notify(sigs, syscall.SIGTERM, syscall.SIGHUP)
-	} else {
-		signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
-	}
-	defer signal.Stop(sigs)
 	done := make(chan struct{})
-	go func() {
-		select {
-		case <-sigs:
-			s.stop("canceled")
-		case <-done:
-		}
-	}()
 	if sp.TimeoutSec > 0 {
 		t := time.AfterFunc(time.Duration(sp.TimeoutSec)*time.Second, func() { s.stop("timeout") })
 		defer t.Stop()
@@ -511,6 +609,9 @@ func (s *shim) runHarness() (status int, sig string, stderrTail string, err erro
 	go s.pollTree(done)
 
 	werr := cmd.Wait()
+	s.mu.Lock()
+	s.ended = true
+	s.mu.Unlock()
 	close(done)
 	if stdoutDone != nil {
 		select {
@@ -609,28 +710,62 @@ func (s *shim) refreshTree() {
 	}
 }
 
-// stop ends the harness and records why.
-func (s *shim) stop(reason string) {
-	s.stopOnce.Do(func() {
-		s.mu.Lock()
-		s.reason = reason
-		cmd, pgid := s.harness, s.pgid
-		s.mu.Unlock()
-		s.log.Printf("stopping: %s", reason)
-		if cmd == nil || cmd.Process == nil {
-			return
-		}
-		if pgid > 0 {
-			syscall.Kill(-pgid, syscall.SIGTERM)
-		} else {
-			cmd.Process.Signal(syscall.SIGTERM)
-		}
-		time.AfterFunc(10*time.Second, func() {
-			if pgid > 0 {
-				syscall.Kill(-pgid, syscall.SIGKILL)
+// handleSignals makes SIGTERM, SIGHUP, and SIGINT stop the run, and returns the function
+// that ends the handling. In an attach, SIGINT belongs to the harness and the shim
+// ignores it.
+func (s *shim) handleSignals() func() {
+	sigs := make(chan os.Signal, 4)
+	if s.spec.Interactive {
+		signal.Ignore(syscall.SIGINT)
+		signal.Notify(sigs, syscall.SIGTERM, syscall.SIGHUP)
+	} else {
+		signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	}
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case sig := <-sigs:
+				s.log.Printf("signal %v", sig)
+				s.stop("canceled")
+			case <-done:
+				return
 			}
-			cmd.Process.Kill()
-		})
+		}
+	}()
+	return func() {
+		signal.Stop(sigs)
+		close(done)
+	}
+}
+
+// stop ends the harness and records why. Only the first stop counts, and a stop after the
+// harness exited changes nothing: the run ends by how the harness exited. A stop before
+// the harness started keeps it from starting.
+func (s *shim) stop(reason string) {
+	s.mu.Lock()
+	if s.reason != "" || s.ended {
+		s.mu.Unlock()
+		s.log.Printf("stop (%s) ignored: the run is already ending", reason)
+		return
+	}
+	s.reason = reason
+	cmd, pgid := s.harness, s.pgid
+	s.mu.Unlock()
+	s.log.Printf("stopping: %s", reason)
+	if cmd == nil || cmd.Process == nil {
+		return
+	}
+	if pgid > 0 {
+		syscall.Kill(-pgid, syscall.SIGTERM)
+	} else {
+		cmd.Process.Signal(syscall.SIGTERM)
+	}
+	time.AfterFunc(10*time.Second, func() {
+		if pgid > 0 {
+			syscall.Kill(-pgid, syscall.SIGKILL)
+		}
+		cmd.Process.Kill()
 	})
 }
 
@@ -655,7 +790,7 @@ func (s *shim) reap() bool {
 	if s.pgid > 0 {
 		syscall.Kill(-s.pgid, syscall.SIGTERM)
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(reapGrace)
 	for time.Now().Before(deadline) && len(live()) > 0 {
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -677,6 +812,9 @@ func (s *shim) reap() bool {
 
 // leakHold is how long a leaked run keeps its key.
 var leakHold = 10 * time.Minute
+
+// reapGrace is how long the end-of-run sweep waits after SIGTERM before SIGKILL.
+var reapGrace = 10 * time.Second
 
 func (s *shim) exit(status int, sig, stderrTail string, leaked bool) {
 	s.mu.Lock()

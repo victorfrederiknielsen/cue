@@ -12,12 +12,33 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-// ParseCron parses a five-field cron expression.
+// ParseCron parses a five-field cron expression, a descriptor such as @daily or @every 5m,
+// and an optional CRON_TZ=<zone> prefix. It does not check the interval: CheckCron does.
 func ParseCron(expr string) (cron.Schedule, error) {
 	return cron.ParseStandard(expr)
 }
 
-// NextTrigger returns the next time a scheduled job fires after t.
+// MinEvery is the shortest interval of a schedule: trigger.every and a cron @every.
+const MinEvery = 30 * time.Second
+
+// CheckCron parses a cron expression and refuses one that fires more often than MinEvery
+// or never fires.
+func CheckCron(expr string) error {
+	s, err := ParseCron(expr)
+	if err != nil {
+		return err
+	}
+	if c, ok := s.(cron.ConstantDelaySchedule); ok && c.Delay < MinEvery {
+		return fmt.Errorf("@every must be at least %s", MinEvery)
+	}
+	if s.Next(time.Now()).IsZero() {
+		return fmt.Errorf("%q never fires", expr)
+	}
+	return nil
+}
+
+// NextTrigger returns the next time a scheduled job fires after t. It is the zero time when
+// the job has no schedule or its cron never fires.
 func (j *Job) NextTrigger(t time.Time) time.Time {
 	if j.Trigger.Cron != "" {
 		s, err := ParseCron(j.Trigger.Cron)
@@ -59,7 +80,40 @@ var AlwaysDeniedWrites = []string{
 	// Files that start a process outside the sandbox, and cue's own binary.
 	"~/.config/systemd/user/**", "~/.local/share/systemd/user/**", "~/.config/environment.d/**",
 	"~/.config/autostart/**", "~/.local/share/applications/**", "~/.pam_environment", "~/.xprofile",
-	"~/.bash_login", "~/.bash_logout", "~/.config/git/**", "~/.local/share/cue/**",
+	"~/.bash_login", "~/.bash_logout", "~/.config/git/**", "~/.local/share/cue/**", "~/.zlogin", "~/.zlogout",
+	// The gate kit of every gate folder: the daemon runs <gate folder>/.cue/run.ts outside the
+	// sandbox. The gate files of the loaded jobs are in Context.GateFiles.
+	"**/.cue", "**/.cue/**",
+}
+
+// InstructionFile is a file or folder that gives an agent its instructions, skills, agents,
+// or commands. A run that writes one changes what later runs in that folder do.
+type InstructionFile struct {
+	// Name is the name that policy.write_instructions uses.
+	Name  string
+	Globs []string
+}
+
+// InstructionFiles are never writable by a run, unless policy.write_instructions names them.
+// .claude/settings.json and .claude/settings.local.json stay in AlwaysDeniedWrites.
+var InstructionFiles = []InstructionFile{
+	{Name: "CLAUDE.md", Globs: []string{"**/CLAUDE.md"}},
+	{Name: "CLAUDE.local.md", Globs: []string{"**/CLAUDE.local.md"}},
+	{Name: "AGENTS.md", Globs: []string{"**/AGENTS.md"}},
+	{Name: ".claude", Globs: []string{"**/.claude", "**/.claude/**"}},
+}
+
+// NeverWritable returns the paths that a run of a policy never writes: AlwaysDeniedWrites,
+// and the InstructionFiles that policy.write_instructions does not name. The guard and the
+// Edit rules of the harness use it.
+func NeverWritable(pol Policy) []string {
+	out := slices.Clone(AlwaysDeniedWrites)
+	for _, f := range InstructionFiles {
+		if !slices.Contains(pol.WriteInstructions, f.Name) {
+			out = append(out, f.Globs...)
+		}
+	}
+	return out
 }
 
 // SandboxDenyWrites returns the paths for the sandbox's filesystem.denyWrite: each entry
@@ -405,6 +459,11 @@ func ValidatePolicy(j *Job) []string {
 		}
 		if e.Secret != "" && !contains(pol.Env, e.Secret) {
 			p = append(p, fmt.Sprintf("policy.egress[%d] secret %s is not in policy.env", i, e.Secret))
+		}
+	}
+	for _, n := range pol.WriteInstructions {
+		if !slices.ContainsFunc(InstructionFiles, func(f InstructionFile) bool { return f.Name == n }) {
+			p = append(p, fmt.Sprintf("policy.write_instructions %q: list CLAUDE.md, CLAUDE.local.md, AGENTS.md, or .claude", n))
 		}
 	}
 	if usesGH && len(pol.Repos) == 0 {

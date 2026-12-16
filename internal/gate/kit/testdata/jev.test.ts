@@ -32,8 +32,8 @@ async function failure(r: any, input = { state: "a message", questions: [review]
   assert.fail("jev() did not throw");
 }
 
-test("the kit version is 12, and the endpoint and model are pinned", () => {
-  assert.equal(KIT, 12);
+test("the kit version is 13, and the endpoint and model are pinned", () => {
+  assert.equal(KIT, 13);
   assert.equal(JEV_URL, "https://api.typesafe.ai/v1/systemone");
   assert.equal(JEV_MODEL, "jev-1.14.0");
 });

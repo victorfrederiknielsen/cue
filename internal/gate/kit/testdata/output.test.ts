@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -142,7 +142,7 @@ test("keptLinks keeps a symlink with the same target, and refuses a new one and 
 
 test("diffTrees lists changed, added, and deleted files, and does not delete a kept symlink", async () => {
   const clone = startCommit(START);
-  const d = runOf(r => { put(r, "a.txt", "a1\nchanged\n"); rmSync(join(r, "dir/b.txt")); put(r, "new/n.txt", "n\n"); rmSync(join(r, "linked")); });
+  const d = runOf(r => { put(r, "a.txt", "a1\nchanged\n"); rmSync(join(r, "dir/b.txt")); put(r, "new/n.txt", "n\n"); unlinkSync(join(r, "linked")); });
   const links = new Map<string, string>();
   const files = await walk(d, links);
   const ch = await diffTrees(sh(), clone, files, await keptLinks(clone, links));
@@ -169,9 +169,11 @@ const ROWS: [string, (d: string) => void, Rule, string?][] = [
   ["a newline in a name", d => put(d, "a\nb.txt", "x\n"), "control-name"],
   ["a DEL character in a name", d => put(d, "a\x7fb.txt", "x\n"), "control-name"],
   ["a FIFO", d => execFileSync("mkfifo", [join(d, "pipe")]), "special-file", "pipe"],
+  ["a hard link to a file outside the folder", d => { const o = join(tmp(), "secret.txt"); writeFileSync(o, "outside\n"); linkSync(o, join(d, "copy.txt")); }, "hard-link", "copy.txt"],
+  ["two hard links in the folder", d => linkSync(join(d, "a.txt"), join(d, "a2.txt")), "hard-link"],
   ["a new symlink to /etc", d => link(d, "evil", "/etc"), "symlink", "evil"],
   ["a symlink with another target", d => { rmSync(join(d, "alias")); link(d, "alias", "/etc/hosts"); }, "symlink", "alias"],
-  ["a file below a symlink of the start commit", d => { rmSync(join(d, "linked")); put(d, "linked/new.txt", "n\n"); }, "symlink", "linked/new.txt"],
+  ["a file below a symlink of the start commit", d => { unlinkSync(join(d, "linked")); put(d, "linked/new.txt", "n\n"); }, "symlink", "linked/new.txt"],
   ["a file in place of a symlink", d => { rmSync(join(d, "alias")); put(d, "alias", "text\n"); }, "symlink", "alias"],
   ["a .gitattributes file", d => put(d, ".gitattributes", "* filter=x\n"), "forbidden-path", ".gitattributes"],
   ["a nested .gitmodules file", d => put(d, "a/.gitmodules", "[submodule]\n"), "forbidden-path", "a/.gitmodules"],
@@ -193,7 +195,7 @@ for (const [name, change, rule, path] of ROWS) {
 test("every rule has an attack input, and its refusal has a what and a fix", async () => {
   const seen = new Set<Rule>(["walk-limit", "not-a-folder", "secret"]);
   for (const [, , rule] of ROWS) seen.add(rule);
-  const all: Rule[] = ["not-a-folder", "walk-limit", "control-name", "special-file", "symlink", "forbidden-path", "too-many-files", "file-too-large", "change-too-large", "not-text", "secret"];
+  const all: Rule[] = ["not-a-folder", "walk-limit", "control-name", "special-file", "hard-link", "symlink", "forbidden-path", "too-many-files", "file-too-large", "change-too-large", "not-text", "secret"];
   assert.deepEqual([...seen].sort(), [...all].sort());
   // The fix of each rule says what the run changes.
   const r = refusalOf(await check(startCommit(START), runOf(d => put(d, ".gitmodules", "x\n"))));
@@ -357,7 +359,7 @@ test("checkRunTree runs walk, keptLinks, diffTrees, and refuse in that order", a
   // A new symlink and a file in a denied path: keptLinks comes before refuse.
   assert.equal(refusalOf(await check(clone, runOf(d => { link(d, "evil", "/etc"); put(d, ".gitmodules", "x\n"); }))).rule, "symlink");
   // A file below a symlink and a file in a denied path: diffTrees comes before refuse.
-  assert.equal(refusalOf(await check(clone, runOf(d => { rmSync(join(d, "linked")); put(d, "linked/n.txt", "n\n"); put(d, ".gitmodules", "x\n"); }))).rule, "symlink");
+  assert.equal(refusalOf(await check(clone, runOf(d => { unlinkSync(join(d, "linked")); put(d, "linked/n.txt", "n\n"); put(d, ".gitmodules", "x\n"); }))).rule, "symlink");
   // A refusal has both the text and the refusal.
   const r = await check(clone, runOf(d => put(d, ".gitmodules", "x\n")));
   assert.ok("refused" in r);
@@ -391,6 +393,37 @@ test("applyChange writes the changed and added files in new folders, and removes
   assert.equal(readFileSync(join(clone, "x/y/z.txt"), "utf8"), "z\n");
   assert.ok(!existsSync(join(clone, "dir/b.txt")));
   assert.equal(git(clone, "status", "--porcelain").includes("D  dir/b.txt"), true);
+});
+
+test("a file that becomes a symlink or a hard link after walk is refused when refuse reads it", async () => {
+  const clone = startCommit(START);
+  const outside = join(tmp(), "secret.txt");
+  writeFileSync(outside, "outside\n");
+  for (const [name, swap, rule] of [
+    ["a symlink", (d: string) => { rmSync(join(d, "new.txt")); symlinkSync(outside, join(d, "new.txt")); }, "symlink"],
+    ["a hard link", (d: string) => { rmSync(join(d, "new.txt")); linkSync(outside, join(d, "new.txt")); }, "hard-link"],
+  ] as const) {
+    const d = runOf(r => put(r, "new.txt", "n\n"));
+    const files = await walk(d, new Map());
+    const ch = await diffTrees(sh(), clone, files, new Set(["alias", "linked"]));
+    swap(d);
+    const r = await refuse(ch, files, async () => "");
+    assert.equal(r?.rule, rule, name);
+    assert.equal(r?.path, "new.txt");
+  }
+});
+
+test("applyChange writes the bytes that refuse scanned, also when the file changes after the scan", async () => {
+  const clone = startCommit(START);
+  const d = runOf(r => { put(r, "a.txt", "scanned a\n"); put(r, "new.txt", "scanned n\n"); });
+  const files = await walk(d, new Map());
+  const ch = await diffTrees(sh(), clone, files, new Set(["alias", "linked"]));
+  assert.equal(await refuse(ch, files, async p => readFileSync(join(clone, p), "utf8")), null);
+  put(d, "a.txt", `${LEAKS[0]}\n`);
+  put(d, "new.txt", `${LEAKS[0]}\n`);
+  await applyChange(sh(), clone, files, ch);
+  assert.equal(readFileSync(join(clone, "a.txt"), "utf8"), "scanned a\n");
+  assert.equal(readFileSync(join(clone, "new.txt"), "utf8"), "scanned n\n");
 });
 
 // ------------------------------------------------------------------ commitRunTree

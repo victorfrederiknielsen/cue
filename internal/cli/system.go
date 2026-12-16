@@ -161,8 +161,13 @@ func daemonStatus() int {
 		fmt.Printf("daemon     pid %v · %v/%v running · %v queued · $%.2f today · %v in the inbox\n",
 			st["pid"], st["running"], st["slots"], st["queued"], st["cost_today"], st["inbox"])
 	}
-	_, _, _, detail := serviceState()
+	loaded, _, _, detail := serviceStateFn()
 	fmt.Println(detail)
+	if loaded {
+		if _, text := serviceHome().text(); text != "" {
+			fmt.Println("home       " + text)
+		}
+	}
 	fmt.Printf("heartbeat  stale: %v\n", heartbeatStale())
 	fmt.Printf("state      %s\n", paths.Root())
 	if err != nil {
@@ -177,19 +182,28 @@ func cmdWatchdog(args []string) int {
 	b, _ := os.ReadFile(paths.Heartbeat())
 	var hb int64
 	fmt.Sscan(strings.TrimSpace(string(b)), &hb)
-	since := max(proc.BootTime(), proc.WakeTime())
-	ref := max(hb, since)
+	ref := max(hb, awakeSinceFn())
 	staleFor := time.Since(time.Unix(ref, 0))
 	stale := staleFor > 2*time.Minute
-	loaded, running, failed, _ := serviceState()
+	loaded, running, failed, _ := serviceStateFn()
+	var home svcHome
+	if loaded {
+		home = serviceHome()
+		if home.pid > 0 && !home.ours {
+			// The heartbeat and the service belong to two state folders.
+			_, text := home.text()
+			fmt.Println(text + " The watchdog checks only the state folder of the service, so it does nothing.")
+			return 0
+		}
+	}
 	if watchdogRestart(staleFor, loaded, running) {
 		// The process runs but its main loop has stopped. SIGQUIT makes Go write every
 		// goroutine's stack to stderr and exit; the service manager starts it again.
-		if pid := servicePID(); pid > 0 && syscall.Kill(pid, syscall.SIGQUIT) == nil {
+		if home.ours && quitFn(home.pid, home.start) {
 			msg := "The cue daemon ran but wrote no heartbeat since " + time.Unix(hb, 0).Format("15:04") +
 				". The watchdog restarted it. Its stacks are in " + stackLogHint()
 			fmt.Println(daemon.AlertPrefix() + msg)
-			if err := daemon.Notify("cue", msg); err != nil {
+			if err := notifyFn("cue", msg); err != nil {
 				fmt.Println("notification failed: " + err.Error())
 			}
 			return 1
@@ -202,12 +216,105 @@ func cmdWatchdog(args []string) int {
 		}
 		// The service manager keeps stdout in its log; the prefix sets the priority.
 		fmt.Println(daemon.AlertPrefix() + msg)
-		if err := daemon.Notify("cue", msg); err != nil {
+		if err := notifyFn("cue", msg); err != nil {
 			fmt.Println("notification failed: " + err.Error())
 		}
 		return 1
 	}
 	return 0
+}
+
+// The service lookups and actions of the watchdog, as variables so that a test can
+// replace them.
+var (
+	serviceStateFn = serviceState
+	servicePIDFn   = servicePID
+	lockHolderFn   = daemon.LockHolder
+	processHomeFn  = processHome
+	quitFn         = func(pid int, start int64) bool { return proc.Kill(pid, start, syscall.SIGQUIT) }
+	notifyFn       = daemon.Notify
+	// awakeSinceFn returns the later of boot time and wake time, in Unix seconds.
+	awakeSinceFn = func() int64 { return max(proc.BootTime(), proc.WakeTime()) }
+)
+
+// svcHome is the service daemon and the state folder that it serves.
+type svcHome struct {
+	pid   int    // the service daemon, or 0 when it does not run
+	start int64  // its start value, when ours
+	ours  bool   // the service daemon serves paths.Root()
+	other string // the state folder that the service daemon uses, when not ours and known
+}
+
+// serviceHome finds out whether the service daemon serves the state folder paths.Root().
+// It does when it holds the lock of that folder. When no live daemon holds the lock, it
+// does when its CUE_HOME, or its HOME, names that folder: a daemon from before the lock
+// writes no lock file.
+func serviceHome() svcHome {
+	h := svcHome{pid: servicePIDFn()}
+	if h.pid <= 0 {
+		return h
+	}
+	root := paths.Root()
+	pid, start, alive := lockHolderFn(root)
+	if alive && pid == h.pid {
+		h.start, h.ours = start, true
+		return h
+	}
+	h.other = processHomeFn(h.pid)
+	if !alive && h.other != "" && sameDir(h.other, root) {
+		if st := proc.StartTime(h.pid); st != 0 {
+			h.start, h.ours, h.other = st, true, ""
+		}
+	}
+	return h
+}
+
+// text returns a line that says which state folder the service daemon serves. ok is false
+// when that is not paths.Root(). The text is empty when the service daemon does not run.
+func (h svcHome) text() (ok bool, text string) {
+	root := paths.Root()
+	switch {
+	case h.pid <= 0:
+		return true, ""
+	case h.ours:
+		return true, fmt.Sprintf("The service daemon (pid %d) serves %s.", h.pid, root)
+	case h.other != "" && !sameDir(h.other, root):
+		return false, fmt.Sprintf("CUE_HOME is not the state folder of the service: the service daemon (pid %d) serves %s, not %s.", h.pid, h.other, root)
+	}
+	return false, fmt.Sprintf("CUE_HOME is not the state folder of the service: the service daemon (pid %d) does not hold the lock of %s.", h.pid, root)
+}
+
+// processHome returns the state folder of a cue process: its CUE_HOME, or the default
+// folder under its HOME. It returns "" when it cannot read the environment.
+func processHome(pid int) string {
+	env, err := proc.Env(pid)
+	if err != nil {
+		return ""
+	}
+	vals := map[string]string{}
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			vals[k] = v
+		}
+	}
+	if h := vals["CUE_HOME"]; h != "" {
+		return h
+	}
+	if h := vals["HOME"]; h != "" {
+		return filepath.Join(h, ".local", "state", "cue")
+	}
+	return ""
+}
+
+// sameDir reports whether a and b name the same folder, after symbolic links.
+func sameDir(a, b string) bool {
+	clean := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	return clean(a) == clean(b)
 }
 
 // hungAfter is how long the heartbeat of a running daemon may be stale before the watchdog
@@ -256,10 +363,11 @@ func cmdDoctor(args []string) int {
 		check(daemonVersion(st))
 	}
 	check(!heartbeatStale(), "heartbeat", "written in the last 2 minutes")
+	doctorHome(os.Stdout)
 	wdLoaded, wdDetail := watchdogState()
 	check(wdLoaded, "watchdog", wdDetail)
 	platformChecks(check)
-	cfg := config.Load()
+	cfg := doctorConfig(os.Stdout, check)
 	bin := cfg.Binary("claude-code")
 	if p, err := exec.LookPath(bin); err == nil {
 		bin = p
@@ -286,6 +394,9 @@ func cmdDoctor(args []string) int {
 			if _, err := os.ReadDir(j.Cwd); err != nil {
 				ok, detail = false, "cwd not readable: "+err.Error()
 			}
+		}
+		if probs := j.StartProblems(); len(probs) > 0 {
+			ok, detail = false, strings.Join(probs, "; ")
 		}
 		check(ok, "job:"+n, detail)
 		if j.Gate.ProtocolVersion() == 2 {
@@ -327,6 +438,49 @@ func cmdDoctor(args []string) int {
 	}
 	fmt.Println("\nall checks passed")
 	return 0
+}
+
+// doctorConfig checks config.yaml and returns it. A file that does not load fails the
+// check, and the defaults are returned. An unknown key is a warning: it does not fail the
+// checks.
+func doctorConfig(w io.Writer, check checkFunc) config.Config {
+	c, warns, err := config.LoadChecked()
+	check(err == nil, "config", errText(err, paths.ConfigFile()))
+	for _, wn := range warns {
+		fmt.Fprintf(w, "▲ %-12s %s\n", "config", wn)
+	}
+	return c
+}
+
+// doctorHome prints which state folder the service daemon serves, when it runs. A service
+// daemon of another state folder is a warning: it does not fail the checks, but the
+// service and watchdog checks then describe that daemon, not CUE_HOME.
+func doctorHome(w io.Writer) {
+	if loaded, _, _, _ := serviceStateFn(); !loaded {
+		return
+	}
+	ok, text := serviceHome().text()
+	if text == "" {
+		return
+	}
+	mark := "✓"
+	if !ok {
+		mark = "▲"
+		text += " The service and watchdog checks describe that daemon."
+	}
+	fmt.Fprintf(w, "%s %-12s %s\n", mark, "home", text)
+}
+
+// freshDrift returns the drift of a lifecycle now, as cue doctor computes it, in place of the
+// daemon's report, which can be up to a minute old. It returns the daemon's report when the
+// check here finds no install record.
+func freshDrift(name string, cached *lifecycleinstall.Report) *lifecycleinstall.Report {
+	home, _ := os.UserHomeDir()
+	r := lifecycleinstall.Drift(paths.InstallsDir(), name, lifecycleinstall.Dest{JobsDir: paths.JobsDir(), Home: home})
+	if r.State == lifecycleinstall.StateNoRecord {
+		return cached
+	}
+	return &r
 }
 
 // doctorDrift prints the drift of each lifecycle that has an install record. It needs no

@@ -4,7 +4,9 @@
 set -u
 CUE=${CUE:-$PWD/bin/cue}
 E=${E:-/tmp/cue-council}
-[ -f $E/daemon.pid ] && kill $(cat $E/daemon.pid) 2>/dev/null; sleep 0.5
+. ${0:A:h}/sample-lib.sh
+sample_folder $E || exit 1
+stop_sample $E
 rm -rf $E; mkdir -p $E/c/jobs $E/w
 export CUE_HOME=$E/s CUE_CONFIG=$E/c CUE_NO_NOTIFY=1
 PATH=$(dirname $CUE):$PATH

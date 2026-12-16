@@ -598,7 +598,7 @@ func TestSettingsKeyOnTheJobsTab(t *testing.T) {
 	if got := skeyBar(m); strings.Contains(got, "settings") {
 		t.Errorf("80 columns: key bar = %q", got)
 	}
-	if !strings.Contains(helpText(), "settings") {
+	if !strings.Contains(strings.Join(helpLines(120), "\n"), "settings") {
 		t.Error("the help does not list ,")
 	}
 }

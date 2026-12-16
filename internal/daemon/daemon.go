@@ -75,7 +75,9 @@ type Daemon struct {
 	// slotMu makes the slot decision and the start of a run, reply, or gate one step.
 	slotMu sync.Mutex
 	// hookMu makes the duplicate check and the store of a delivery one step.
-	hookMu   sync.Mutex
+	hookMu sync.Mutex
+	// rejects caps the rows of refused webhook requests.
+	rejects  rejectLimit
 	events   *hub
 	token    string
 	stopping bool
@@ -98,6 +100,8 @@ type Daemon struct {
 	lastTick   time.Time
 	// drift caches the drift report of each lifecycle (see drift.go).
 	drift driftState
+	// lock holds the exclusive lock of the state folder for the life of the daemon.
+	lock *os.File
 }
 
 // Resync limits and the check cap.
@@ -120,11 +124,22 @@ const (
 // resyncJitter returns the random delay of a resync, from 0 to 30 s. Tests replace it.
 var resyncJitter = func() time.Duration { return time.Duration(mrand.Int63n(int64(30 * time.Second))) }
 
-// New opens the store and prepares the daemon.
-func New(cueBin string) (*Daemon, error) {
+// New takes the lock of the state folder, opens the store, and prepares the daemon. It
+// returns a *LockedError when another daemon holds the lock, and then changes nothing in
+// the state folder.
+func New(cueBin string) (d *Daemon, err error) {
 	if err := paths.EnsureDirs(); err != nil {
 		return nil, err
 	}
+	lock, err := lockState()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			lock.Close()
+		}
+	}()
 	st, err := store.Open(paths.DB())
 	if err != nil {
 		return nil, err
@@ -133,7 +148,7 @@ func New(cueBin string) (*Daemon, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Daemon{Store: st, Log: lg, CueBin: cueBin, Env: os.Environ(),
+	d = &Daemon{Store: st, Log: lg, CueBin: cueBin, Env: os.Environ(), lock: lock,
 		jobs: map[string]*job.Job{}, jobErrs: map[string]string{}, jobMtimes: map[string]time.Time{},
 		gating: map[string]bool{}, watching: map[string]bool{}, harnessHold: map[string]string{}, gateNotes: map[string]gateNote{},
 		events: newHub(), wake: make(chan struct{}, 1)}
@@ -439,6 +454,22 @@ func (d *Daemon) jobNames() []string {
 	return out
 }
 
+// knownJob returns a store.NotFoundError ("no job <name>") when name has no job file and
+// no row in the store, and nil otherwise.
+func (d *Daemon) knownJob(name string) error {
+	d.mu.Lock()
+	_, loaded := d.jobs[name]
+	_, broken := d.jobErrs[name]
+	d.mu.Unlock()
+	if loaded || broken {
+		return nil
+	}
+	if _, err := d.Store.Job(name); err != nil {
+		return &store.NotFoundError{Kind: "job", ID: name}
+	}
+	return nil
+}
+
 // gateNote says why a job's gate check did not run when it was due.
 type gateNote struct {
 	why   string
@@ -580,6 +611,10 @@ func (d *Daemon) skipGate(name string, j *job.Job, now time.Time) {
 // at most downEvery from now. j.NextTrigger stays as it is.
 func (d *Daemon) nextCheck(j *job.Job, now time.Time) time.Time {
 	next := j.NextTrigger(now)
+	if next.IsZero() && j.Scheduled() {
+		// A cron that never fires: the check is not due, and stays not due.
+		next = now.AddDate(100, 0, 0)
+	}
 	if limit := now.Add(downEvery); next.After(limit) && d.forwarderDown(j) {
 		return limit
 	}
@@ -764,6 +799,7 @@ func (d *Daemon) pruneRunDirs() {
 			d.logf("run %s: folder not removed: %v", p.ID, err)
 			continue
 		}
+		removeGuardSock(p.Dir)
 		if err := d.Store.DeleteEgress(p.ID); err != nil {
 			d.logf("run %s: guard decisions not deleted: %v", p.ID, err)
 		}

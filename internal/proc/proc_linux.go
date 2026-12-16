@@ -83,6 +83,36 @@ func Env(pid int) ([]string, error) {
 	return parts, nil
 }
 
+// Args returns the argument list of a process that runs as this user. The process can
+// change these bytes in its own memory, so check Exe too.
+func Args(pid int) ([]string, error) {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+	if err != nil {
+		return nil, err
+	}
+	if len(b) == 0 {
+		return nil, errors.New("no arguments")
+	}
+	parts := strings.Split(string(b), "\x00")
+	if n := len(parts); n > 0 && parts[n-1] == "" {
+		parts = parts[:n-1]
+	}
+	return parts, nil
+}
+
+// Exe returns the path of the executable file of a process, as the kernel knows it
+// (/proc/<pid>/exe). The process cannot change it.
+func Exe(pid int) (string, error) {
+	return os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe")
+}
+
+// ExeFile returns the file information of the executable file of a process. It follows
+// /proc/<pid>/exe to the file itself, so it works for a process in another mount
+// namespace, such as the sandbox of a run.
+func ExeFile(pid int) (os.FileInfo, error) {
+	return os.Stat("/proc/" + strconv.Itoa(pid) + "/exe")
+}
+
 // PeerPID returns the process ID on the other end of a Unix socket connection.
 func PeerPID(c net.Conn) (int, error) {
 	uc, ok := c.(*net.UnixConn)

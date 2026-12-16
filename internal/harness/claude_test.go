@@ -10,6 +10,7 @@ import (
 
 	"github.com/victorfrederiknielsen/cue/internal/guard"
 	"github.com/victorfrederiknielsen/cue/internal/job"
+	"github.com/victorfrederiknielsen/cue/internal/paths"
 	"github.com/victorfrederiknielsen/cue/internal/protocol"
 )
 
@@ -106,8 +107,8 @@ func TestSettingsFilesystemLists(t *testing.T) {
 	}
 }
 
-// A job with policy.spike gets extra sandbox denials. A job without it gets the settings
-// that it got before.
+// A job with policy.spike gets extra sandbox denials. Every job denies the state folder,
+// except its run and item folders.
 func TestSettingsForSpikes(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -118,9 +119,24 @@ func TestSettingsForSpikes(t *testing.T) {
 		j := &job.Job{Name: "j", Harness: "claude-code", Permission: "auto", Policy: pol}
 		return ClaudeCode{}.Settings(j, runDir, "cue", "/tmp/cue-cwd", item)["sandbox"].(map[string]any)["filesystem"].(map[string]any)
 	}
+	// Every job denies the state folder and the cwd's .env files, and reads its run folder
+	// and item folders.
 	plain := build(job.Policy{Read: []string{"./**"}})
-	if _, ok := plain["allowRead"]; ok {
-		t.Errorf("a job without spike has allowRead: %v", plain["allowRead"])
+	for _, want := range []string{state, "/tmp/cue-cwd/**/.env", "/tmp/cue-cwd/**/.env.*"} {
+		if !slices.Contains(plain["denyRead"].([]string), want) {
+			t.Errorf("a job without spike: denyRead lacks %s: %v", want, plain["denyRead"])
+		}
+	}
+	if got := plain["allowRead"].([]string); !slices.Equal(got, []string{runDir, item}) {
+		t.Errorf("a job without spike: allowRead = %v, want the run folder and the item folder", got)
+	}
+	if slices.Contains(plain["denyRead"].([]string), filepath.Join(home, ".config", "gh")) {
+		t.Errorf("a job without spike denies ~/.config/gh")
+	}
+	// A job that builds Go reads its shared Go cache, which is in the state folder.
+	goPlain := build(job.Policy{Read: []string{"./**"}, Commands: []string{"go build"}})
+	if got := goPlain["allowRead"].([]string); !slices.Equal(got, []string{runDir, item, GoCache(runDir, "j")}) {
+		t.Errorf("a job that builds Go: allowRead = %v, want the run folder, the item folder, and the shared Go cache", got)
 	}
 	for _, p := range plain["denyWrite"].([]string) {
 		if strings.Contains(p, "doc.md") || strings.HasSuffix(p, "/out/council") {
@@ -150,11 +166,6 @@ func TestSettingsForSpikes(t *testing.T) {
 	for _, want := range []string{filepath.Join(item, "out", "doc.md"), filepath.Join(item, "out", "summary.md"), filepath.Join(item, "out", "council")} {
 		if !slices.Contains(spike["denyWrite"].([]string), want) {
 			t.Errorf("denyWrite lacks %s", want)
-		}
-	}
-	for _, p := range plain["denyRead"].([]string) {
-		if p == state {
-			t.Errorf("a job without spike denies the state folder")
 		}
 	}
 	// The plain entries stay in the spike settings.
@@ -452,6 +463,90 @@ func TestSettingsDenyEnvRead(t *testing.T) {
 	for _, want := range []string{"/tmp/cue-cwd/**/.env", "/tmp/cue-cwd/**/.env.*"} {
 		if !slices.Contains(read, want) {
 			t.Errorf("denyRead lacks %s: %v", want, read)
+		}
+	}
+}
+
+// The Edit rules hold the instruction files (CLAUDE.md, AGENTS.md, .claude) unless
+// policy.write_instructions names them; .claude/settings.json stays denied.
+func TestSettingsEditRulesForInstructionFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	deny := settingsOf(job.Policy{})["permissions"].(map[string]any)["deny"].([]string)
+	for _, r := range []string{"Edit(**/CLAUDE.md)", "Edit(**/CLAUDE.local.md)", "Edit(**/AGENTS.md)", "Edit(**/.claude/**)",
+		"Edit(**/.cue/**)", "Edit(**/.claude/settings.json)"} {
+		if !slices.Contains(deny, r) {
+			t.Errorf("no deny rule %s", r)
+		}
+	}
+	deny = settingsOf(job.Policy{WriteInstructions: []string{"AGENTS.md", ".claude"}})["permissions"].(map[string]any)["deny"].([]string)
+	for _, r := range []string{"Edit(**/AGENTS.md)", "Edit(**/.claude/**)"} {
+		if slices.Contains(deny, r) {
+			t.Errorf("deny rule %s with the opt-in", r)
+		}
+	}
+	for _, r := range []string{"Edit(**/CLAUDE.md)", "Edit(**/.claude/settings.json)"} {
+		if !slices.Contains(deny, r) {
+			t.Errorf("no deny rule %s with the opt-in", r)
+		}
+	}
+}
+
+// The gate files of the loaded jobs get an Edit deny rule, a rule for what is below a
+// folder, and an entry in the sandbox's denyWrite.
+func TestAddGateFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	kit := filepath.Join(dir, ".cue")
+	os.MkdirAll(kit, 0o755)
+	file := filepath.Join(dir, "a.gate.ts")
+	s := settingsOf(job.Policy{})
+	AddGateFiles(s, []string{file, kit, "relative.ts"})
+	deny := s["permissions"].(map[string]any)["deny"].([]string)
+	for _, r := range []string{"Edit(/" + file + ")", "Edit(/" + kit + ")", "Edit(/" + kit + "/**)"} {
+		if !slices.Contains(deny, r) {
+			t.Errorf("no deny rule %s", r)
+		}
+	}
+	if slices.Contains(deny, "Edit(relative.ts)") || slices.Contains(deny, "Edit(/"+file+"/**)") {
+		t.Errorf("deny = %v", deny)
+	}
+	dw := s["sandbox"].(map[string]any)["filesystem"].(map[string]any)["denyWrite"].([]string)
+	if !slices.Contains(dw, file) || !slices.Contains(dw, kit) || slices.Contains(dw, "relative.ts") {
+		t.Errorf("denyWrite = %v", dw)
+	}
+}
+
+// The guard socket is next to the run folder, in the state folder that the sandbox hides,
+// and no allow entry takes it back: no command of the run can ask the guard.
+func TestSandboxHidesTheGuardSocket(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CUE_HOME", filepath.Join(home, "state"))
+	runDir := paths.RunDir("r1abc")
+	item := filepath.Join(paths.Root(), "items", "j", "i1-1")
+	for _, pol := range []job.Policy{{}, {Spike: &job.SpikeRule{}}, {Commands: []string{"go build"}}} {
+		j := &job.Job{Name: "j", Harness: "claude-code", Permission: "auto", Policy: pol}
+		sb := ClaudeCode{}.Settings(j, runDir, "cue", "/tmp/cue-cwd", item)["sandbox"].(map[string]any)
+		fs := sb["filesystem"].(map[string]any)
+		sock := protocol.GuardSock(runDir)
+		under := func(p, dir string) bool { return p == dir || strings.HasPrefix(p, dir+"/") }
+		for _, key := range []string{"allowRead", "allowWrite"} {
+			list, _ := fs[key].([]string)
+			for _, p := range list {
+				if under(sock, p) {
+					t.Errorf("%v: %s %s holds the guard socket %s", pol, key, p, sock)
+				}
+			}
+		}
+		hidden := false
+		for _, p := range fs["denyRead"].([]string) {
+			hidden = hidden || under(sock, p)
+		}
+		if !hidden {
+			t.Errorf("%v: denyRead does not hide the guard socket %s: %v", pol, sock, fs["denyRead"])
+		}
+		if list, ok := sb["network"].(map[string]any)["allowUnixSockets"].([]string); ok && slices.Contains(list, sock) {
+			t.Errorf("%v: allowUnixSockets holds the guard socket: %v", pol, list)
 		}
 	}
 }

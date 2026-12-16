@@ -30,6 +30,14 @@ import (
 	"github.com/victorfrederiknielsen/cue/internal/store"
 )
 
+// The lists load at most this many rows: the runs and items of the Job screen, and the
+// runs of the Runs tab. A full list says that it shows only the newest.
+const (
+	jobRunsLimit  = 100
+	jobItemsLimit = 300
+	topRunsLimit  = 200
+)
+
 // Run opens the TUI.
 func Run() int {
 	switch {
@@ -222,8 +230,7 @@ type form struct {
 	errLine string
 	// info lists dim lines under the input, such as the old value and the file.
 	info []string
-	// yesOnly makes a confirm take only y: enter does nothing, so that a second enter after
-	// a save cannot confirm it.
+	// yesOnly names esc, not n, as the way out of a confirm.
 	yesOnly bool
 	// back is the form that esc returns to. It is the same object, so its inputs keep the edits.
 	back *form
@@ -338,6 +345,7 @@ type model struct {
 	filter   string
 	form     *form
 	help     bool
+	helpTop  int // the first line of the help that the screen shows
 
 	// The Stats page: the current view, the drill levels above it, and the period.
 	sv     statsView
@@ -439,8 +447,8 @@ func (m model) load() tea.Cmd {
 				d.card, d.cardOf = jv.Card, job
 			}
 		case scJob:
-			c.Get("/runs?limit=100&job="+job, &d.runs)
-			c.Get("/items?limit=300&job="+job, &d.items)
+			c.Get(fmt.Sprintf("/runs?limit=%d&job=%s", jobRunsLimit, job), &d.runs)
+			c.Get(fmt.Sprintf("/items?limit=%d&job=%s", jobItemsLimit, job), &d.items)
 			c.Get("/jobs/"+job+"/checks?limit=60", &d.checks)
 			c.Get("/jobs/"+job+"/deliveries?limit=60", &d.hooks)
 			// The Spec tab reads the job file the way cue validate does.
@@ -457,9 +465,9 @@ func (m model) load() tea.Cmd {
 				}
 			}
 			// The tab line counts the live runs.
-			c.Get("/runs?limit=200", &d.runs)
+			c.Get(fmt.Sprintf("/runs?limit=%d", topRunsLimit), &d.runs)
 		case scRuns:
-			c.Get("/runs?limit=200", &d.runs)
+			c.Get(fmt.Sprintf("/runs?limit=%d", topRunsLimit), &d.runs)
 		case scStats:
 			var rep stats.Report
 			if err := c.Get(statsQuery(sv, period, true), &rep); err == nil {
@@ -652,12 +660,7 @@ func (m model) updateForm(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if f.confirm {
 		switch k.String() {
 		case "y":
-			m.form = nil
-			return m, f.submit(nil)
-		case "enter":
-			if f.yesOnly {
-				return m, nil
-			}
+			// Only y confirms: ⏎ means open everywhere, and does nothing here.
 			m.form = nil
 			return m, f.submit(nil)
 		case "n", "esc", "q":
@@ -804,34 +807,48 @@ func (m model) selJob() (daemon.JobView, bool) {
 		}
 		return daemon.JobView{}, false
 	}
-	for _, j := range m.data.jobs {
-		if j.Name == m.job {
-			return j, true
-		}
-	}
-	if m.screen == scInbox {
-		if rows := m.filteredInbox(); m.cur() < len(rows) {
-			for _, j := range m.data.jobs {
-				if j.Name == rows[m.cur()].Job {
-					return j, true
-				}
-			}
-		}
-	}
-	if m.screen == scRun && m.data.run != nil {
-		for _, j := range m.data.jobs {
-			if j.Name == m.data.run.Run.Job {
-				return j, true
-			}
-		}
-	}
-	if m.screen == scRuns {
+	// The Job screen, the card, and Settings show m.job; every other screen selects the
+	// job of its selected row.
+	name := m.job
+	switch m.screen {
+	case scStats:
+		name = ""
+	case scInbox:
+		// An inbox row names its own job; a row with no job, or no row, selects none.
+		row, _ := m.inboxRow()
+		name = row.Job
+	case scRuns:
+		name = ""
 		if rs := m.runList(); m.cur() < len(rs) {
-			for _, j := range m.data.jobs {
-				if j.Name == rs[m.cur()].Job {
-					return j, true
-				}
-			}
+			name = rs[m.cur()].Job
+		}
+	case scRun:
+		if m.data.run != nil {
+			name = m.data.run.Run.Job
+		}
+	}
+	return m.jobNamed(name)
+}
+
+// inboxRow returns the selected row of the inbox.
+func (m model) inboxRow() (inboxRow, bool) {
+	if m.screen != scInbox {
+		return inboxRow{}, false
+	}
+	if rows := m.filteredInbox(); m.cur() < len(rows) {
+		return rows[m.cur()], true
+	}
+	return inboxRow{}, false
+}
+
+// jobNamed returns the listed job with this name.
+func (m model) jobNamed(name string) (daemon.JobView, bool) {
+	if name == "" {
+		return daemon.JobView{}, false
+	}
+	for _, j := range m.data.jobs {
+		if j.Name == name {
+			return j, true
 		}
 	}
 	return daemon.JobView{}, false
@@ -947,11 +964,19 @@ func (m model) open(s screen) model {
 }
 
 func (m model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	s := k.String()
 	if m.help {
-		m.help = false
+		// j and k scroll a help that does not fit; any other key closes it.
+		switch {
+		case (s == "j" || s == "down") && m.helpScroll() > 0:
+			m.helpTop = min(m.helpTop+1, m.helpScroll())
+		case (s == "k" || s == "up") && m.helpScroll() > 0:
+			m.helpTop = max(m.helpTop-1, 0)
+		default:
+			m.help = false
+		}
 		return m, nil
 	}
-	s := k.String()
 	if m.screen == scSettings {
 		if nm, cmd, ok := m.settingsKey(s); ok {
 			return nm, cmd
@@ -968,7 +993,7 @@ func (m model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "q", "ctrl+c":
 		return m, tea.Quit
 	case "?":
-		m.help = true
+		m.help, m.helpTop = true, 0
 		return m, nil
 	case "j", "down", "k", "up":
 		if s == "j" || s == "down" {
@@ -1096,6 +1121,10 @@ func (m model) enter() (tea.Model, tea.Cmd) {
 	}
 	ref := m.selRef()
 	switch {
+	case m.screen == scRun:
+		// The Run screen shows its run already: ⏎ opens nothing on top of it.
+		m.setNote("nothing to open")
+		return m, nil
 	case m.screen == scJobs:
 		if j, ok := m.selJob(); ok {
 			m.job = j.Name
@@ -1130,7 +1159,7 @@ func (m model) action(s string) (tea.Model, tea.Cmd) {
 	j, haveJob := m.selJob()
 	needJob := func() bool {
 		if !haveJob {
-			if strings.HasPrefix(ref, "lifecycle:") {
+			if m.screen == scJobs && strings.HasPrefix(ref, "lifecycle:") {
 				m.setNote("a lifecycle row takes only p and u")
 			} else {
 				m.setNote("select a job first")
@@ -1231,6 +1260,13 @@ func (m model) action(s string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		h := holds[0]
+		if row, ok := m.inboxRow(); ok && row.Kind == "hold" {
+			// A hold row of the inbox names its hold: "budget: why".
+			name, _, _ := strings.Cut(row.Detail, ":")
+			if _, held := j.State.Holds[name]; held {
+				h = name
+			}
+		}
 		if viaHarness {
 			h = "harness"
 		}
@@ -1311,6 +1347,10 @@ func (m model) action(s string) (tea.Model, tea.Cmd) {
 		run := m.selRun()
 		if run == "" {
 			m.setNote("select a run")
+			return m, nil
+		}
+		if !m.runRunning(run) {
+			m.setNote("x cancels a running run; run " + run + " has ended")
 			return m, nil
 		}
 		m.form = confirm("Cancel run:"+run+"? Started items become unsure; the rest go back to ready.", func() tea.Cmd {
@@ -1441,6 +1481,11 @@ func (m model) replyForm() (tea.Model, tea.Cmd) {
 		m.setErr(err.Error())
 		return m, nil
 	}
+	return m.openReplyForm(run, rd), nil
+}
+
+// openReplyForm opens the reply form of run, with one field for each waiting item of rd.
+func (m model) openReplyForm(run string, rd runDetail) model {
 	var labels, refs []string
 	for _, it := range rd.Items {
 		if it.Status == store.Waiting {
@@ -1472,9 +1517,18 @@ func (m model) replyForm() (tea.Model, tea.Cmd) {
 		}
 		return m.post("/runs/"+run+"/reply", map[string]any{"answers": answers, "message": msg, "wait": true}, "reply sent; run %s resumes the job")
 	})
+	// An empty reply sends nothing: the form stays open, and the cursor stays on the row.
+	m.form.check = func(v []string) string {
+		for _, s := range v {
+			if strings.TrimSpace(s) != "" {
+				return ""
+			}
+		}
+		return "type a reply first; esc cancels"
+	}
 	m.form.advance = m.screen == scInbox
 	m.form.verb = "send"
-	return m, nil
+	return m
 }
 
 func editFile(path string) tea.Cmd {
@@ -1565,8 +1619,12 @@ func setPalette(dark bool) {
 
 // setNoColor drops every colour; the glyphs still carry the meaning.
 // It keeps text attributes: the selection is reverse video, and dim text is faint.
+// The profile stays ANSI so that the attributes render; no style keeps a colour.
 func setNoColor() {
-	lipgloss.SetColorProfile(termenv.Ascii)
+	lipgloss.SetColorProfile(termenv.ANSI)
+	plain := lipgloss.NewStyle()
+	stGreen, stAmber, stRed, stBlue, stViolet = plain, plain, plain, plain, plain
+	stBox = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)
 	stDim = lipgloss.NewStyle().Faint(true)
 	// Without colour, code is bold and a link is underlined.
 	stCode, stCodeBlock = lipgloss.NewStyle().Bold(true), lipgloss.NewStyle().Faint(true)

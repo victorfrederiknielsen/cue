@@ -38,7 +38,7 @@ func installSource(t *testing.T, dir string) (src, cwd string) {
 // recordLine returns the status word on the record line of an install output, or "".
 func recordLine(out string) string {
 	for _, l := range strings.Split(out, "\n") {
-		if f := strings.Fields(l); len(f) == 2 && f[0] == "record:flow" {
+		if f := strings.Fields(l); len(f) >= 2 && f[0] == "record:flow" {
 			return f[1]
 		}
 	}
@@ -55,7 +55,7 @@ func TestInstallWritesTheRecord(t *testing.T) {
 	c, jobsDir := startFakeDaemon(t, f)
 	src, _ := installSource(t, t.TempDir())
 	var err error
-	got := captureStdout(t, func() { err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src}) })
+	got := captureStdout(t, func() { err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src, "--yes"}) })
 	if err != nil {
 		t.Fatalf("install: %v\n%s", err, got)
 	}
@@ -75,7 +75,7 @@ func TestInstallWritesTheRecord(t *testing.T) {
 		t.Errorf("the summary line counts the record:\n%s", got)
 	}
 	old, _ := os.Stat(rec)
-	got = captureStdout(t, func() { err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src}) })
+	got = captureStdout(t, func() { err = cmdInstall(c, &out{}, []string{"lifecycle:flow", "--from", src, "--yes"}) })
 	if err != nil {
 		t.Fatalf("second install: %v\n%s", err, got)
 	}

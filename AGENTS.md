@@ -23,11 +23,13 @@ test/claude-startup-e2e.sh # start-up size of a run with and without the user's 
 go run ./cmd/cue-dev    # the TUI from source, restarted on every save
 test/demo.sh            # the TUI on a sample daemon in /tmp/cue-demo
 CUE_SERVICE_E2E=1 test/service-e2e.sh # install, doctor, reinstall with a run, and uninstall of the Linux service; needs a systemd user session; changes the real user's units
-test/webhook-e2e.sh     # webhook deliveries on a sample daemon in /tmp/cue-hook (KEEP=1 keeps it)
-zsh test/forward-e2e.sh # the forwarder with a fake gh on a sample daemon in /tmp/cue-fwd: a push starts a check within 2 s```
+test/webhook-e2e.sh     # webhook deliveries on a sample daemon in a new /tmp/cue-hook.XXXXXX (KEEP=1 keeps it)
+zsh test/forward-e2e.sh # the forwarder with a fake gh on a sample daemon in a new /tmp/cue-fwd.XXXXXX: a push starts a check within 2 s
+```
 
-The scripts that CI runs (`test/ci.sh`, `test/e2e.sh`, `test/build.sh`, `test/release-build.sh`, `test/release-check.sh`, and
-`test/upgrade-check.sh`) start with `#!/bin/bash` and use bash 3.2 syntax, the bash of macOS.
+The scripts that CI runs (`test/ci.sh`, `test/e2e.sh`,
+`test/build.sh`, `test/release-build.sh`, `test/release-check.sh`, `test/upgrade-check.sh`,
+and `test/workflow-check.sh`) start with `#!/bin/bash` and use bash 3.2 syntax, the bash of macOS.
 
 Go 1.26 (`go.mod` pins the toolchain). Dependencies: Bubble Tea v1.3.6, Bubbles v0.21.0,
 Lip Gloss v1.1.0, `modernc.org/sqlite`, yaml.v3, robfig/cron. Do not add others without a
@@ -41,8 +43,8 @@ reason.
 2. Tag a commit on `main`, such as `git tag v0.1.0 && git push origin v0.1.0`.
 3. `.github/workflows/release.yml` checks the tag and the notes file, builds four archives
    with `test/release-build.sh`, tests the linux/amd64 archive, and then publishes. The
-   release is a draft until every file is uploaded. No workflow runs on a macOS runner, so
-   run `test/ci.sh` on a Mac before step 2.
+   release is a draft until every file is uploaded. Only the publish job can write to the repository. No workflow runs on
+   a macOS runner, so run `test/ci.sh` on a Mac before step 2.
 
 A tag that is not on `main`, or that has no notes file, fails the check. A failed run
 leaves a draft or nothing. The next run deletes the draft and starts again. A published
@@ -50,6 +52,10 @@ release is never replaced.
 
 darwin/amd64 and linux/arm64 are built and not tested; the notes say so. darwin/arm64 is
 tested by the `test/ci.sh` run on a Mac before the tag.
+
+Each action in a workflow is pinned to a full commit SHA with a `# vX.Y.Z` comment, and
+`test/workflow-check.sh` checks the pins and the permissions ("CI and release" in
+`docs/design.md`).
 
 Only the user tags a release. The version is stamped into `internal/version` at build time;
 a build without it is `dev`, with its commit.
@@ -67,7 +73,7 @@ a build without it is `dev`, with its commit.
 | `internal/settings` | the table of settings that the TUI edits, their checks, the YAML writer that changes one value, list, or mapping in place (`yamlwrite.go`, `yamlnode.go`), the lexer that edits the `job({...})` literal of a `.job.ts` source (`jobts.go`), the targets and base checks of an install folder (`target.go`), the rule for a change that widens a run (`widen.go`), and `Check` and `Save` |
 | `internal/store` | SQLite: items and their transitions, runs, keys, guard decisions, gate checks, webhook deliveries |
 | `internal/gate` | runs a gate and parses its output; protocol 2: types (`schema.go`, with the `context` keyword and `ContextFiles`), hooks (`v2.go`), prepare checks; the render of a job source (`render.go`: `RenderFile`, and `RenderJobFile` with the modules that the render loaded) |
-| `internal/gate/kit` | the TypeScript gate kit (KIT 12: `gate.ts`, `run.ts`, `github.ts` for git, GitHub, and the merge of main into a PR, and `output.ts` for a run's files), embedded; `job()` holds a job and its gate in one source; `run.ts` also renders a job source (`--render`, for `cue job render`); `jev()` asks TypeSafe typed questions; its tests are in `kit/testdata` (`node --test`) |
+| `internal/gate/kit` | the TypeScript gate kit (KIT 13: `gate.ts`, `run.ts`, `github.ts` for git, GitHub, and the merge of main into a PR, and `output.ts` for a run's files), embedded; `job()` holds a job and its gate in one source; `run.ts` also renders a job source (`--render`, for `cue job render`); `jev()` asks TypeSafe typed questions; its tests are in `kit/testdata` (`node --test`) |
 | `internal/daemon` | scheduling, dispatch, the control API, the webhook listener (`webhook.go`), the inbox, holds (`ReleaseBudgetHold` clears a budget hold without an unpause), recovery |
 | `internal/shim` | one process per run: process tree, guard socket, journal, timeout, exit record; the first message of a run with context files (`context.go`) |
 | `internal/guard` | the tool-call decision: shell parsing, paths, commands, repos, egress, MCP |

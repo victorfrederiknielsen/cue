@@ -14,6 +14,7 @@ import (
 	"github.com/victorfrederiknielsen/cue/internal/config"
 	"github.com/victorfrederiknielsen/cue/internal/gate"
 	"github.com/victorfrederiknielsen/cue/internal/gate/kit"
+	"github.com/victorfrederiknielsen/cue/internal/guard"
 	"github.com/victorfrederiknielsen/cue/internal/job"
 	"github.com/victorfrederiknielsen/cue/internal/paths"
 	"github.com/victorfrederiknielsen/cue/internal/store"
@@ -55,6 +56,9 @@ func cmdGate(args []string) int {
 // gateInit writes the kit to <dir>/.cue/ and, when the gate file does not exist, a
 // template. .cue/kit.sum records what it wrote, so a later init can see a hand edit.
 func gateInit(file string, force bool) ([]string, error) {
+	if fi, err := os.Stat(file); err == nil && !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file: give the path of a gate file", file)
+	}
 	wrote, err := gateKit(file, force)
 	if err != nil {
 		return wrote, err
@@ -187,6 +191,20 @@ func printGateCheck(name string, j *job.Job) error {
 		return err
 	}
 	return nil
+}
+
+// gateWriteProblems returns a problem for each gate file of a job (gate.ProtectedFiles)
+// that policy.write covers. The guard and the sandbox refuse the write, but the policy
+// asks for it, so the job is invalid.
+func gateWriteProblems(j *job.Job) []string {
+	home, _ := os.UserHomeDir()
+	var p []string
+	for _, f := range gate.ProtectedFiles(j) {
+		if g := guard.PolicyWrites(j.Policy, j.Cwd, home, f); g != "" {
+			p = append(p, fmt.Sprintf("policy.write %q covers %s, which the daemon runs outside the sandbox; narrow policy.write", g, f))
+		}
+	}
+	return p
 }
 
 // doctorGate checks a protocol 2 gate: its runtime, its kit, and its types.

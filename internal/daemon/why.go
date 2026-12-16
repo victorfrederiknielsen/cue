@@ -112,15 +112,8 @@ func (d *Daemon) Why(ref string) (Why, error) {
 		in.item = &wi
 		return explain(in, now), nil
 	}
-	known := false
-	for _, n := range d.jobNames() {
-		known = known || n == id
-	}
-	if _, err := d.Store.Job(id); err == nil {
-		known = true
-	}
-	if !known {
-		return Why{}, fmt.Errorf("no job %s", id)
+	if err := d.knownJob(id); err != nil {
+		return Why{}, err
 	}
 	in := d.whyInput(id, now)
 	items, _ := d.Store.OpenItems(id)
@@ -221,6 +214,24 @@ func explain(in whyInput, now time.Time) Why {
 	return explainJob(in, now)
 }
 
+// hookTries is how many times the pending hook of an item failed. A failed prepare counts
+// as an attempt of the item (store.PrepareFailed), so prepare uses Attempts; the other
+// hooks use HookAttempts.
+func hookTries(it store.Item) int {
+	if it.Hook == "prepare" {
+		return it.Attempts
+	}
+	return it.HookAttempts
+}
+
+// triesText is "1 try" or "<n> tries".
+func triesText(n int) string {
+	if n == 1 {
+		return "1 try"
+	}
+	return fmt.Sprintf("%d tries", n)
+}
+
 func explainItem(in whyInput, now time.Time) Why {
 	wi := *in.item
 	it := wi.item
@@ -264,7 +275,7 @@ func explainItem(in whyInput, now time.Time) Why {
 	// 5. A hook fails.
 	if it.Hook != "" && it.HookError != "" {
 		w.Cause, w.Text = CauseBroken, "the "+it.Hook+" hook fails"
-		w.Evidence = []string{"error: " + it.HookError, fmt.Sprintf("%d tries", it.HookAttempts)}
+		w.Evidence = []string{"error: " + it.HookError, triesText(hookTries(it))}
 		if it.HookNextAt > 0 {
 			w.Evidence = append(w.Evidence, "tries again "+whyIn(now, it.HookNextAt))
 		}
@@ -296,8 +307,8 @@ func explainItem(in whyInput, now time.Time) Why {
 	// 11. The prepare hook has not succeeded yet.
 	if it.Status == store.Preparing {
 		w.Cause, w.Text = CauseMoving, "the prepare hook has not succeeded yet"
-		if it.HookAttempts > 0 {
-			w.Evidence = []string{fmt.Sprintf("%d tries", it.HookAttempts)}
+		if n := hookTries(it); n > 0 {
+			w.Evidence = []string{triesText(n)}
 		}
 		return w
 	}

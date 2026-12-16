@@ -322,6 +322,8 @@ func TestHookRefusals(t *testing.T) {
 		{`{"version":2,"types":"h1","summary":"tok-1234"}`, "holds the value of secret GATE_TOKEN"},
 		{`not json`, "the reply is not JSON"},
 		{`{"version":1}`, `needs "version": 2`},
+		{`{"version":2,"types":"h1"} more`, "text after the JSON object"},
+		{`{"version":2,"types":"h1"}{"version":2}`, "text after the JSON object"},
 		{`{"version":2,"types":"h1","summary":"` + strings.Repeat("x", MaxReply) + `"}`, "larger than 4 MiB"},
 	} {
 		j, _ := fakeGate(t, c.reply)
@@ -360,6 +362,14 @@ func TestCheckReply(t *testing.T) {
 		{`{"types":"h1","items":[{"id":"a","title":" ","data":{"url":"u"}}]}`, "title: required"},
 		{`{"types":"h1","items":[{"id":"` + strings.Repeat("x", 300) + `","title":"A","data":{"url":"u"}}]}`, "longer than 256"},
 		{`{"types":"h1","cursor":{"since":5}}`, "check: cursor.since: expected a string, got 5"},
+		{`{"types":"h1","items":[{"id":"esc\u001b[31mRED\u001b]0;pwned\u0007","title":"A","data":{"url":"u"}}]}`, "check: items[0].id: holds a control character"},
+		{`{"types":"h1","items":[{"id":"a","key":"k\u001b[5m","title":"A","data":{"url":"u"}}]}`, "check: items[0].key: holds a control character"},
+		{`{"types":"h1","items":[{"id":"a","key":"` + strings.Repeat("k", 300) + `","title":"A","data":{"url":"u"}}]}`, "check: items[0].key: longer than 256 bytes"},
+		{`{"types":"h1","gone":["g\n"]}`, "check: gone[0]: holds a control character"},
+		{`{"types":"h1","gone":[""]}`, "check: gone[0]: required"},
+		{`{"types":"h1","gone":["` + strings.Repeat("g", 300) + `"]}`, "check: gone[0]: longer than 256 bytes"},
+		{`{"types":"h1","items":[{"id":"a","title":"A","data":{"url":"u"}}],"gone":["a"]}`, "check: gone[0]: a is in items and in gone"},
+		{`{"types":"h1","waiting":[{"id":"w\u0007","reason":"r"}]}`, "check: waiting[0].id: holds a control character"},
 	} {
 		r := parse(c.reply)
 		if err := CheckReply(&r, ty); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -372,6 +382,16 @@ func TestCheckReply(t *testing.T) {
 	}
 	if string(r.Cursor) != "null" || len(r.Items[0].Title) != MaxTitle || strings.Contains(r.Items[0].Title, "\x1b") {
 		t.Fatalf("cursor %s, title %q", r.Cursor, r.Items[0].Title)
+	}
+	// A title and a summary keep one line, and a cut does not split a rune.
+	r = parse(`{"types":"h1","summary":"a\nb` + strings.Repeat("é", 150) + `","items":[{"id":"a","title":"T\r\nx` + strings.Repeat("é", 150) + `","data":{"url":"u"}}]}`)
+	if err := CheckReply(&r, ty); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{r.Items[0].Title, r.Summary} {
+		if strings.ContainsAny(s, "\r\n") || !utf8.ValidString(s) || len(s) > MaxTitle {
+			t.Errorf("%q", s)
+		}
 	}
 }
 

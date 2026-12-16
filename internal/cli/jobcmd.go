@@ -16,9 +16,10 @@ import (
 	"github.com/victorfrederiknielsen/cue/internal/paths"
 )
 
-const jobRenderUsage = "usage: cue job render <file>.job.ts [--trust-source]"
+const jobRenderUsage = "usage: cue job render <file>.job.ts [--trust-source] [--replace]"
 
-// cmdJob runs `cue job render`. It writes <name>.yaml beside <name>.job.ts.
+// cmdJob runs `cue job render`. It writes <name>.yaml beside <name>.job.ts. It replaces a
+// <name>.yaml that a person wrote only with --replace.
 func cmdJob(args []string) int {
 	if len(args) == 0 || args[0] != "render" {
 		fmt.Fprintln(os.Stderr, jobRenderUsage)
@@ -30,6 +31,8 @@ func cmdJob(args []string) int {
 		switch {
 		case a == "--trust-source":
 			opts.TrustSource = true
+		case a == "--replace":
+			opts.Replace = true
 		case src == "" && !strings.HasPrefix(a, "-"):
 			src = a
 		default:

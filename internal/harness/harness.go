@@ -46,6 +46,9 @@ type Request struct {
 	Context bool
 	// Plugins are the plugins that the run loads (see job.Job.ResolvePlugins).
 	Plugins []job.Plugin
+	// GateFiles are the gate files of the loaded jobs and what they load
+	// (gate.ProtectedFiles): the run never writes them.
+	GateFiles []string
 }
 
 // Launch is what the shim runs.
@@ -62,7 +65,7 @@ type Launch struct {
 // Outcome is how a run ended, for the item transition table.
 type Outcome struct {
 	Status  string // done, failed, canceled
-	Class   string // item, harness, budget, canceled, timeout, lost
+	Class   string // item, job, harness, budget, canceled, timeout, lost
 	Reason  string
 	Session string
 	Cost    float64
@@ -250,6 +253,10 @@ func (Exec) Build(r Request) (Launch, error) {
 }
 
 func (Exec) Classify(exit protocol.Entry, result *protocol.Entry) Outcome {
+	if exit.Reason == protocol.ExitCommand {
+		// The program is the job's own command, not a harness binary.
+		return jobStart(exit)
+	}
 	o := common(exit)
 	if o.Status != "" {
 		return o
@@ -272,13 +279,26 @@ func common(exit protocol.Entry) Outcome {
 		return Outcome{Status: "canceled", Class: "timeout", Reason: "timeout"}
 	case "probe":
 		return Outcome{Status: "canceled", Class: "harness", Reason: "probe missing: the guard never saw the first call, so the settings did not load"}
-	case "start":
-		return Outcome{Status: "canceled", Class: "harness", Reason: "the harness did not start: " + lastLine(exit.Stderr)}
+	case protocol.ExitCwd:
+		return jobStart(exit)
+	case protocol.ExitStart, protocol.ExitCommand:
+		return Outcome{Status: "canceled", Class: "harness", Reason: "the harness did not start: " + startCause(exit)}
 	}
 	if strings.HasPrefix(exit.Stderr, "secrets: ") {
 		return Outcome{Status: "canceled", Class: "harness", Reason: exit.Stderr}
 	}
 	return Outcome{}
+}
+
+// jobStart is the outcome of a run whose job cannot start: its cwd or its own command. The
+// class job holds only that job.
+func jobStart(exit protocol.Entry) Outcome {
+	return Outcome{Status: "canceled", Class: "job", Reason: "the job did not start: " + startCause(exit)}
+}
+
+// startCause is the cause of a start failure, without the shim's "start: " prefix.
+func startCause(exit protocol.Entry) string {
+	return strings.TrimPrefix(lastLine(exit.Stderr), "start: ")
 }
 
 func lastLine(s string) string {

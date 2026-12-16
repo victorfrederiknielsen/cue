@@ -217,7 +217,7 @@ vars: { channel: C0123456789 }
 cwd: ~/code/acme
 
 trigger:
-  every: 3m                           # or: cron: "0 7 * * 1-5"
+  every: 3m                           # at least 30s; or: cron: "0 7 * * 1-5"
   # webhook: { secret: github-hook, signature: github, events: [pull_request] }
 
 gate:
@@ -262,17 +262,29 @@ limit:
   counters: {fixes: 3}                # optional: the limit of each named gate counter (see "Counters")
 ```
 
+**Schedules and bounds.** `trigger.cron` takes five fields, a descriptor (`@hourly`,
+`@daily`, `@weekly`, `@monthly`, `@yearly`, or `@every <duration>`), and an optional
+`CRON_TZ=<zone>` prefix. `@every` must be at least 30s, as `trigger.every` must. A cron that
+never fires in the next five years, such as `0 0 30 2 *`, is refused; a daemon that holds
+one anyway never checks it on its schedule. A duration is a Go duration or a whole number of
+days (`7d`). A count and a duration of `limit` and `gate` are not negative (0 gives the
+default), a cost is a finite number of 0 or more, and `command[0]` is not empty.
+
 A **model gate** replaces `command` with a model, a prompt, and read-only tools:
 
 ```yaml
 gate:
   model: haiku
   prompt: |
-    List the PRs in Slack channel {channel} posted after {cursor.slack_ts}
-    that have no "pr-open" reaction yet. Use the PR URL plus ":opened" as the item ID.
-  tools: [mcp.slack.read_channel, mcp.slack.get_reactions]
+    List the open tasks in backlog/tasks that have no spec in docs/specs yet.
+    Use "task:" plus the task ID as the item ID.
+  tools: [Read, Grep, Glob]
   max_turns: 4
 ```
+
+`gate.tools` takes only `Read`, `Grep`, and `Glob` (`job.GateTools`); `cue validate` refuses any
+other name, an MCP tool, and a rule such as `Read(~/.ssh/**)`. A gate that reads a service, such
+as Slack or GitHub, is a command gate or a kit gate. See "Gate" for how cue runs a model gate.
 
 **Manual jobs** declare params and the source ID of the item a manual run makes:
 
@@ -282,6 +294,12 @@ params:
 args: "{pr}"
 item_id: "manual:{pr}"
 ```
+
+A `pattern` must match the whole value: cue matches the pattern `p` as `^(?:p)$`, so a
+pattern with its own anchors matches the same values, and `[0-9]+` refuses `12x`. No param
+value may hold a control character (Unicode class Cc, such as a line break, or U+2028 and
+U+2029) or bytes that are not UTF-8, with or without a pattern. A value is rendered into the
+prompt, so a second line in it would be a second instruction.
 
 **Job state** has three parts:
 
@@ -297,8 +315,15 @@ item_id: "manual:{pr}"
 - A job checks and runs only when `paused` is clear and the holds set is empty. Clearing
   one part never changes another.
 - **Hold causes:** `harness` clears when the harness probe passes; `budget` at the next
-  local day; `failures` (3 item-class failed runs in a row) when a run ends `done`.
+  local day; `failures` (3 item-class failed runs in a row, or one run whose job cannot
+  start: see class `job` in "Failure classes") when a run ends `done`.
   `cue hold clear job:<name> <hold>` clears one by hand and says what it does.
+- **A budget hold cleared by hand** (`cue hold clear job:<name> budget`, `h`, `cue resume
+  --over-budget`, or a lifecycle resume with `over_budget=1`) stays clear for the rest of the
+  local day: runs go on over the job's `limit.daily_cost`. The daemon stores the day of the
+  clear in `meta` (`budget_cleared:<job>`), and the check in `dispatch` and at the end of a
+  run does not set the hold again on that day. The global `daily_cost` still stops every
+  run. The next day sets the hold again when the job reaches its limit.
 - **Manual `n` on a paused job** asks "run once anyway?". It refuses while the job has a
   `harness` or `budget` hold. The item it makes carries a `once` mark: the queue starts it
   although the job is paused. The run that claims it clears the mark, so a retry of the
@@ -309,7 +334,11 @@ the rendered prompt, the guard rules, the permission rules, the sandbox profile,
 environment. It refuses: an egress command outside `egress`; wildcard verbs (`gh *`);
 general shells and interpreters; `gh api`, `curl`, `wget`, `nc`; nested harnesses
 (`claude`, `codex`); every `go` subcommand except `build`, `vet`, `version`, and `env`
-(without `-w` or `-u`); a `gh` rule without `policy.repos`; `bypassPermissions`.
+(without `-w` or `-u`); a `gh` rule without `policy.repos`; `bypassPermissions`. It warns,
+and does not refuse, when `cwd` is not a folder on this machine, or when the absolute
+`command[0]` of harness exec does not exist or cannot run (`Job.StartProblems`): a folder can
+appear later, but a run cannot start without it. `cue doctor` fails the job's check for the
+same causes.
 
 **Global config** is `~/.config/cue/config.yaml`: `max_runs` (4), `max_gates` (2),
 `max_runs_per_hour` (0, off), `daily_cost` (20.00), `notify` (`grouped`), `catch_up`
@@ -325,6 +354,13 @@ change. `path`, `harnesses`, `webhooks`, and `secrets` stay as they were at star
 does not decode keeps the last good snapshot; the daemon logs the error and `GET /status`
 shows it as `config_error`. `config.Load` still drops the error and gives the defaults, for
 the callers that run without a daemon.
+
+A file that cannot be read, bad syntax, a bad type, and a bad value are errors. A bad value
+is a negative `max_runs`, `max_gates`, `max_runs_per_hour`, or `keep_runs`, or a `daily_cost`
+that is not a finite number of 0 or more; the error names the key and the value. An unknown
+key is a warning. At start the daemon logs the error and each warning, as a reload does, and
+runs on the defaults after an error. `cue doctor` fails its `config` check on an error and
+prints each warning with `▲`; a warning does not fail the checks.
 
 **Settings screen.** The TUI changes a value in the file that holds it, with no override
 store. `internal/settings` holds the table of the rows that the app edits (key path, type,
@@ -379,7 +415,7 @@ its `env`.
 
 **Rows that widen a run.** `permission`, `policy`, `cwd`, `gate.env`, and `mcp_servers` are rows
 of the table with `Row.Widens`. `policy` has ten lists (`Row.Group`); `policy.egress`,
-`policy.spike`, `policy.system_tls`, and `policy.max_egress` stay in the file, and a drift test
+`policy.spike`, `policy.system_tls`, `policy.max_egress`, and `policy.write_instructions` stay in the file, and a drift test
 covers the fields of `job.Policy`. The YAML writer gets `SetNode` and a `Clear` for a list or a
 mapping (`yamlnode.go`). It refuses an anchor, an alias, a tag, a comment inside the block, and a
 value that is not in a block mapping, so each other byte of the file stays. The `mcp_servers` of
@@ -388,7 +424,9 @@ a job that a source renders is an object, so the lexer reads it as code, and tha
 
 One rule decides "widens", in `settings.Widens`: it compares two loaded jobs and returns an item
 for each policy entry, `gate.env` name, MCP server, `cwd` change, or `permission` that asks less
-(rank `plan`, `ask`, `dontAsk`, `auto`) that the new job has and the old one lacks. It does not
+(rank `plan`, `ask`, `dontAsk`, `auto`) that the new job has and the old one lacks. It reads
+each list as the guard does: an empty `policy.read` is `./**`, so the removal of the last read
+entry widens. It does not
 depend on the key that the user edited, and it works for every target. For a source, the new job
 is the expected job: the old job file with the edit, loaded with the lifecycle. The render check
 then requires the render to equal it, so the confirm lists what the render writes and nothing
@@ -402,7 +440,9 @@ it returns `*NeedsConfirm` when the change widens a run and `Change.Confirm` is 
 name in `Widening.Expect`: the job name on the Job tab, and the lifecycle name on the Lifecycle
 tab. The TUI is therefore not the only guard. `Result.Undo` is the change that puts the old value
 back. It carries the hashes of the files after the write, and no `Confirm`, so an undo that adds
-an entry again asks again. The `z` key sends it through the same check and confirm. The slot lives
+an entry again asks again. Its `Restore` holds the bytes that the edited file had before the
+change: `Save` writes them in place of the edit, after the same hash, load, and widen checks, so
+an undo puts back the key's line, its place, and its comment. The `z` key sends it through the same check and confirm. The slot lives
 in the TUI process, never on disk.
 
 The loader also checks `model` and `gate.model`: letters, digits, and `.-_:[]`, with no leading
@@ -420,10 +460,14 @@ beside the source. A reviewer reads the rendered `policy` block in the PR, and
 `run.ts <source> --render` under the Node permission model (`--permission`, or
 `--experimental-permission`, found in `node --help`): read access to the jobs folder, the
 kit folder, and the Node install; no write, child process, or worker. The environment is
-`harness.CleanEnv`. The limits are 10 s and 1 MiB. In a render the kit stubs `Date`,
-`Math.random`, `fetch`, sockets, DNS lookups, and UDP sockets, because Node 22 cannot restrict the network. The render
-runs twice; pass 1 gets another clock, seed, and `CI`, so a source that depends on them
-gives two outputs and fails. This is a Node-level limit, not an OS sandbox, and gate hooks
+`harness.CleanEnv` without the model variables, `HOME`, `USER`, and `LOGNAME`; each pass sets
+its own `HOME` (a folder that does not exist), `USER`, and `LOGNAME`. The limits are 10 s and
+1 MiB. In a render the kit stubs `Date`, `Math.random`, `os.userInfo`, `os.hostname`, `fetch`,
+sockets, DNS lookups, and UDP sockets, because Node 22 cannot restrict the network. The render
+runs twice; pass 1 gets another clock (400 days and some hours later, so the year and every
+smaller part change), seed, user, home folder, host name, and `CI`, so a source that depends
+on them gives two outputs and fails. Node runs in its own process group, which cue kills at
+the end. This is a Node-level limit, not an OS sandbox, and gate hooks
 stay outside any grant. A Node with no permission flag refuses unless the person passes
 `--trust-source`.
 
@@ -433,6 +477,13 @@ The Go process decodes the JSON as `LoadFile` does (`KnownFields(true)`, `Valida
 render read: `# source <path relative to the jobs folder> sha256:<hash>`. It lists the
 source, the modules that Node loaded (all inside the jobs folder, after `EvalSymlinks`), and
 the `gate.file`.
+
+The header also tells a rendered job file from one that a person wrote. `WriteJobFile` reads the
+`x.yaml` that is there before it runs the source: a file with no `# source` line stops the render
+(`ErrHandWritten`), unless `RenderOptions.Replace` is set (`cue job render --replace`). The error
+of a failed render keeps the first 20 lines of the Node stderr that help: the file and line, the
+code there, the error, and the stack frames in the user's files. It leaves out the frames of Node
+(`node:`) and of the kit folder, the error's code object, and the Node version line.
 
 `job(decl).hooks(h)` in the gate kit (`gate.ts`, kit 12) holds the job and its gate in one
 source. `run.ts` sets `globalThis[Symbol.for("cue.render")]` before it imports the source,
@@ -487,9 +538,14 @@ needs kit 9 only when it imports `github.ts`, kit 10 when it imports one of the 
 and kit 12 when it imports a merge name. A gate needs kit 11 when it imports `output.ts`. On an old `.cue/` folder, its `--describe` fails with
 `Cannot find module` (no `github.ts` or `output.ts`) or `does not provide an export named`
 (a kit 9 `github.ts`), and the error then ends with "; run cue gate init". `cue doctor`
-shows "kit 12 is available" for a gate on an older kit. Kit 11 also adds `wait` to the check
+shows "kit 13 is available" for a gate on an older kit. Kit 11 also adds `wait` to the check
 context and `waiting` to `CheckOut`. The field is optional, so `MinVersion` stays 4. A gate
-needs kit 11 also when it returns `waiting`.
+needs kit 11 also when it returns `waiting`. Kit 13 changes `output.ts` only: `walk` refuses a
+file with more than one link (rule `hard-link`), and the kit opens each file of the run once,
+with `O_NOFOLLOW` and `O_NONBLOCK`, checks through the open descriptor that it is a regular
+file with one link, and keeps the bytes of a changed file, so that `applyChange` writes the
+bytes that `refuse` scanned. The API stays, so `MinVersion` stays 4; run `cue gate init` to
+get the checks.
 
 ### Lifecycles
 
@@ -572,8 +628,9 @@ Rules 1 to 3 are load failures. Rules 4 to 6 are handover failures.
 **The daemon.** The daemon reads the lifecycle files on each tick. A change in a lifecycle
 file reloads the jobs that it lists. On a load failure, each job that the lifecycle lists
 gets the condition `lifecycle` with the file, the line, and the problem. The condition
-stops the job: `Runnable()` is false, and the other conditions (`invalid`, `cwd`,
-`failing`) still only display. A job that the file lists keeps its last good version. The
+stops the job: `Runnable()` is false, `cue run` (`RunNow`) refuses it also with `--once`, and
+the other conditions (`invalid`, `cwd`, `failing`) still only display. A job that the file
+lists keeps its last good version. The
 daemon keeps the jobs of the last good parse in the meta key `lifecycle:<name>`, so a
 restart with a broken file still holds them. A fixed file clears the condition. The inbox
 shows one row for the lifecycle, not one for each held job. A handover failure holds no
@@ -616,14 +673,38 @@ its optional body `{"lifecycle", "mark", "announce"}` gives the marker to each l
 is paused with none, so the jobs of a new install stay paused under the lifecycle, and names
 the file hashes that the Settings screen is about to write (see "Global config").
 
-`cue install lifecycle:<name> [--from <dir>]` calls `GET /lifecycles` first (a caller inside a
-run gets 403, and no daemon means no change). Package `internal/lifecycleinstall` reads the
-source, checks the lifecycle, its jobs, and the handovers, and lists the lifecycle file, the
+`cue install lifecycle:<name> [--from <dir>] [--yes]` calls `GET /lifecycles` first (a caller
+inside a run gets 403, and no daemon means no change). Package `internal/lifecycleinstall` reads
+the source, checks the lifecycle, its jobs, and the handovers, and lists the lifecycle file, the
 job files, the gates, the files that the gates import with a relative path, and the skill
 folders. A `gate.file` must be relative with no `..`; imports and skills stay inside the source;
-a symlink stops the plan. The kit is written first (`cue gate init` without a template). `Apply`
-skips an entry that is the same, writes the others to temporary names, renames them, and undoes
-all of it when a rename fails. `cue install` is the way to install and upgrade the files that
+a symlink stops the plan.
+
+The gates and skills of a job go to its `cwd`, so the plan checks what a source can make cue
+write there. `cwd` must be absolute, and not the home folder, a folder that holds it, or `/`.
+`Imports` reads the module names with a small tokenizer that skips comments, strings, template
+literals, and regular expressions: a module name in a comment copies nothing. It finds `import
+… from`, `export … from`, `import "x"`, and `import("x")` with a string literal. A local module
+(`./` or `../`) must be a `.ts` file inside the source folder, and no part of its path, or of
+`gate.file`, may start with a dot; a module in a `.cue` folder is the kit and is not copied. An
+absolute or `file:` module is refused. A plugin skill (`plugin:name`) comes with its plugin, so
+the plan copies nothing for it.
+
+`Plan.CheckInstalled` then reads the jobs folder, before any write, also the kit. It refuses a
+job that another lifecycle file lists (rule 3 would stop both lifecycles), a job file that a
+`<job>.job.ts` in the jobs folder renders, and a gate or skill folder that the source file of
+another installed lifecycle names and that the install would change. It returns every problem
+in one error.
+
+The command prints the plan: each entry with its status and, for an entry that changes, the
+path that it writes. For each job that is installed now, it loads the installed job and lists
+`settings.Widens` of the installed job and the job of the source (see "Rows that widen a run");
+an installed job that does not load gives one line that says so. When an entry changes, it asks:
+`y`, or the lifecycle name when the install widens a run, as the Settings screen asks. Without a
+terminal it refuses unless `--yes` is given, and `--json` needs `--yes`. `cue update` passes
+`--yes`: the update is the confirm. The kit is written next (`cue gate init` without a
+template). `Apply` skips an entry that is the same, writes the others to temporary names,
+renames them, and undoes all of it when a rename fails. `cue install` is the way to install and upgrade the files that
 the lifecycle names. `contrib/dev-cue/install.sh` stays for the clone, `app-token.sh`, the jobs
 outside the lifecycle, and a partial install. `cue remove lifecycle:<name>` deletes the
 lifecycle file that the daemon lists, inside the jobs folder, and the install record, and
@@ -686,7 +767,9 @@ The daemon computes `Drift` for each lifecycle with a record after a reload and 
 outside `Daemon.mu`, and keeps the reports in a cache (`daemon/drift.go`). `lifecycleViews` reads
 the cache, so `LifecycleView.Drift` is nil for a lifecycle with no record and before the first
 check. The TUI shows `drift` in the STATE cell of the lifecycle row when the state is `drift`,
-and the lines in its detail. The `stale` condition of rendered job files is separate: it says
+and the lines in its detail; the TUI keeps the cache, so it can be up to 60 s late. `cue show
+lifecycle:<name>` runs `Drift` itself, as `cue doctor` does, so it shows an edit of the source
+folder at once; with no record it keeps the daemon's report. The `stale` condition of rendered job files is separate: it says
 "run cue job render", and drift is for installs.
 
 `cue jobs` prints one table for each lifecycle, in name order. Each table has its own column
@@ -748,7 +831,7 @@ that need you. The detail block of a job adds its handover and the source of its
 
 ### Gate
 
-**Input** (stdin, or the prompt for a model gate):
+**Input** (stdin; a model gate reads it inside the message on its stdin):
 
 ```json
 { "version": 1, "job": "review-prs",
@@ -778,9 +861,39 @@ that need you. The detail block of a job adds its handover and the source of its
 ```
 
 A command gate runs in the job's clean environment, outside the sandbox, with the daemon's
-file rights. Exit 0 with valid JSON is a result; anything else is a failed check that
-commits nothing. cue strips control characters from every string a gate sends before it
-stores or shows it.
+file rights. It runs in its own process group. At `gate.timeout` (default 2 minutes) cue kills
+the whole group, so a child of the gate stops too, and after the gate ends cue kills what is
+left of the group. Exit 0 with valid JSON is a result; anything else is a failed check that
+commits nothing.
+
+**IDs and text.** An item `id`, a `key`, and a `gone` entry are at most 256 bytes
+(`MaxIDLen`) and hold no control character: cue matches them byte for byte and shows them as
+they are, so it refuses them and does not clean them. An `id` and a `gone` entry are not
+empty. An ID in both `items` and `gone`, `data` or `cursor` that is not a JSON object or null,
+and text after the JSON object fail the check. The same rules hold for a protocol 2 check
+reply, and for the `id` of a `waiting` entry. cue cleans every other string that a gate sends
+before it stores or shows it: a title and a summary become one line (`store.Line`), and other
+text loses its control characters (`store.Clean`). The CLI prints every text that a gate or a
+run gave (a source ID, a title, a key, a question, a reason, an error) through `store.Line`,
+so that text from before this rule cannot draw on the terminal either.
+
+**A model gate** runs Claude Code with `--print`. The message on stdin holds the job's prompt,
+the gate input (with the payloads of webhook deliveries), and the reply format, so no input
+text is in the arguments. The process has no shim and no guard, so its arguments are its
+limits:
+
+- `--tools` with the names of `gate.tools` (none when the list is empty), and no Bash, Edit,
+  Write, web, or agent tool;
+- `--permission-mode dontAsk`, and `--settings` with allow rules for those tools on the files
+  below the job's `cwd`, and deny rules for `job.AlwaysDeniedPaths`, cue's state folder, and
+  `daemon.env` (`harness.GateSettings`);
+- `--setting-sources ""`, so no user or project settings, hooks, or permission rules load;
+- `--mcp-config '{"mcpServers":{}}' --strict-mcp-config`, so no MCP server starts;
+- `--no-session-persistence`, `--max-turns` (`gate.max_turns`, default 4), and
+  `--output-format json`.
+
+The sandbox holds Bash only, and the process has no Bash, so a model gate gets no sandbox
+settings. The process runs in its own process group, as a command gate does.
 
 `cue check job:<name>` runs the gate once and prints input, items, gone, reopen, cursor,
 prompt, guard rules, and environment. It stores no items and no cursor, and records its
@@ -914,7 +1027,8 @@ reopen of an item whose folder is still there waits: cue stores it, runs `ended`
 `reopened`, and then starts the next generation. A gone report or a dismiss clears a reopen
 that waits. The daemon runs one hook at a time for each job, alongside its checks; a paused
 or held job runs only `ended` hooks. A hook that a restart cuts off runs again, so hooks
-must be idempotent.
+must be idempotent. Each hook and each `--describe` runs in its own process group: at the
+timeout cue kills the group, and after the hook ends cue kills what is left of it.
 
 **Secrets.** `gate.env` names secrets, as `policy.env` does. cue puts their values in every
 hook's environment, removes them from the stderr tail and errors, and refuses a reply that
@@ -924,7 +1038,9 @@ that a cut cannot split a secret. When the stderr is longer than 64 KiB, cue dro
 line that it read, because that line can hold the start of a secret. `cue logs item:<id>`
 shows the gate log rows of the item's hooks, with this text.
 
-**Gates that call a model service.** Some checks need a judgment that code cannot make.
+**Gates that call a model service.** Some checks need a judgment that code cannot make. A
+model gate (`gate.model`, see "Gate") asks Claude Code with read-only file tools and no MCP
+server; a kit gate asks Jev.
 Kit 6 has `jev(tools, { state, questions })` for this. It asks TypeSafe's Jev model typed
 questions: a Noul (yes or no, a number from 0 to 1), a Choice (one of listed options), or a
 Score (a level on a scale). It returns one range-checked answer per question, and the cost.
@@ -1081,6 +1197,29 @@ that is not JSON gets 422. The forwarder sends a `ping` when it connects, also w
 not in `events`; the route answers 200, marks the entry as connected, and passes the ping to
 no job. Only the entry that signed a delivery gets its `lastDelivery` or `connectedAt` time.
 
+**Refusals.** The listener refuses in the same way for every job name, so a caller cannot
+learn which jobs exist:
+
+- A path that is not clean, such as `/hooks/../jobs/x/pause` or `/hooks//x`, gets the 404,
+  not the redirect of the Go mux. So does every other path and method.
+- The request line and headers are at most 64 KB. The event name and the delivery ID are at
+  most 200 bytes of printable ASCII each (`CheckHookIDs`). A request that fails gets 400
+  before the job lookup, and writes no row. `cue fire` applies the same check.
+- An unknown job, or a job without `trigger.webhook`, does the work of a known job: one
+  signature check and one `rejected` row, for the job `*`, with the name in the detail.
+- Every 404 comes no sooner than 100 ms after the request started (`hookRefusalFloor`). A
+  secret source that takes longer than that, such as a keychain read without `cache`, can
+  still show in the time.
+- Refused requests write at most 60 `rejected` rows a minute, for all jobs together. The
+  daemon log says when a minute goes over the cap.
+
+**Replays.** The signature covers the body, not the headers. A signed body (the `github` and
+`hmac` modes, and `POST /hooks`) that a job took counts once for 24 hours: a delivery with the
+same body for the same job, with any delivery ID or event, gets the first answer and a
+`duplicate` row (`deliveries.body_hash`, the hex SHA-256 of the body). GitHub's bodies differ
+from one event to the next. A sender that sends the same work twice must change the body, for
+example with a time. A `token` delivery and `cue fire` have no signed body, and are not checked.
+
 **`trigger.webhook.repo`.** A job names the repository that it works on with
 `trigger.webhook.repo` (`owner/name`, or `owner/*` for every repository of the owner). A
 lifecycle names it with `repo`; the merge copies it
@@ -1178,8 +1317,9 @@ deliveries are marked failed; the sweep (`every`) or the next delivery runs the 
 | 202 | accepted / pending | an item was stored, or the delivery waits for the gate |
 | 200 | filtered / known | the filter left it out, the repository is not the job's `repo`, or its item exists |
 | 200 | unrouted | `POST /hooks` only: the signature and the repository passed, and no job takes the repository |
-| 200, 202 | duplicate | the same delivery ID got a 2xx before: the first answer again |
-| 404 | not found | an unknown job, a job without `trigger.webhook`, a secret that cannot be read, a bad signature, or (on `POST /hooks`) a payload repository that does not match the entry: all the same, so a caller cannot learn which jobs exist |
+| 200, 202 | duplicate | the same delivery ID, or the same signed body within 24 hours, got a 2xx before: the first answer again |
+| 400 | bad request | the event or the delivery ID is over 200 bytes or not printable ASCII, for every job alike |
+| 404 | not found | an unknown job, a job without `trigger.webhook`, a secret that cannot be read, a bad signature, (on `POST /hooks`) a payload repository that does not match the entry, or any other path or method: all the same, and no sooner than 100 ms, so a caller cannot learn which jobs exist |
 | 413 | too large | the body is over 1 MB |
 | 422 | rejected | the body is not JSON, or a param does not match its pattern |
 | 429 | queue full | ready items (and pending deliveries) reach `limit.max_queue`; nothing is stored, so the sender may send it again with the same delivery ID |
@@ -1196,9 +1336,9 @@ after the signature check, so you can test a job without a tunnel.
 |---|---|---|
 | Listener | Separate, off by default, one route | The control socket can do anything; it never faces the network |
 | Exposure | No public port; you run the tunnel | Exposure stays your explicit choice |
-| Auth | Every webhook job needs a secret; 404 for every refusal | No unsigned path, and no probing for job names |
+| Auth | Every webhook job needs a secret; 404 for every refusal, with the same work and at least 100 ms for every job name; at most 60 rejected rows a minute | No unsigned path, no probing for job names, and no flood of rows from unsigned requests |
 | Untrusted payload | A param from a payload needs a `pattern`; the payload is item data, never rendered into args; `cue validate` warns when a webhook job has egress rules | The payload is prompt-injection input |
-| Duplicates | The delivery ID (`X-GitHub-Delivery`, `X-Cue-Delivery`, `Idempotency-Key`) of a delivery that cue took (a 2xx answer: accepted, pending, filtered, known) is remembered; a replay gets the first answer. A refused delivery (404, 413, 422, 429) is logged but not remembered | Senders retry. GitHub's redelivery from its delivery log reuses the GUID, so a delivery refused for a full queue or a wrong secret goes through when it is sent again |
+| Duplicates | The delivery ID (`X-GitHub-Delivery`, `X-Cue-Delivery`, `Idempotency-Key`) of a delivery that cue took (a 2xx answer: accepted, pending, filtered, known) is remembered; a replay gets the first answer. A refused delivery (404, 413, 422, 429) is logged but not remembered. A signed body that a job took is remembered for 24 hours by its hash, so a replay with new unsigned headers gets the first answer too | Senders retry. GitHub's redelivery from its delivery log reuses the GUID, so a delivery refused for a full queue or a wrong secret goes through when it is sent again |
 | Reconcile | A sweep (`every` next to `webhook`, with a gate that lists the open work) is the guarantee that nothing is missed; webhooks only make it fast | Deliveries can be lost on the way, and cue keeps no delivery that it refused |
 | Limits | 1 MB bodies; 429 at `max_queue` | Backpressure, as for gates |
 | Visibility | A `deliveries` table, kept as long as `keep_runs`; the Gate log tab shows each delivery; the Spec tab shows the URL and filters | You see what came in and why nothing ran |
@@ -1313,25 +1453,38 @@ Replies and attaches count their cost against `max_cost` and `daily_cost`.
 The shim owns one run from start to exit record.
 
 1. **Run directory.** `~/.local/state/cue/runs/<run>/` holds `input.json` (`CUE_INPUT`),
-   `report.sock`, `guard.sock`, `journal.jsonl`, and `events.jsonl`. The run may read only
-   its own directory under `~/.local/state/cue`.
+   `report.sock`, `journal.jsonl`, and `events.jsonl`. The run may read only its own
+   directory under `~/.local/state/cue`. The guard socket is next to the directory, at
+   `runs/<run>.guard.sock`, so the sandbox hides it from every command of the run (see
+   Guard).
 2. **Start.** The shim calls `setsid` and starts the harness with the clean environment and
    the adapter's settings (guard hook, permission rules, sandbox, credential denials).
 3. **Probe.** The adapter's first instruction makes the harness call one tool. The guard
    must see that call within 30 seconds. If it does not, the settings did not load: the
    shim kills the run, and it ends `canceled` as a harness failure ("probe missing").
-4. **Journal.** The shim serves `report.sock` and `guard.sock`. Every report and every
+4. **Journal.** The shim serves `report.sock` and the guard socket. Every report and every
    guard decision gets a sequence number, is appended to `journal.jsonl`, and is synced
    with `fsync` before the shim answers. `cue report` blocks until that answer; when it
    fails, it exits non-zero, and the skill contract says the skill must stop.
 5. **Apply.** The daemon applies journal entries to SQLite in order. Each transaction
    writes the item changes and the new journal sequence number together, so a replay
-   after a crash skips entries it already applied.
+   after a crash skips entries it already applied. A line that does not parse is skipped
+   only when the next entry has the next sequence number: then the line held no entry.
+   Otherwise the line is a torn entry, and the daemon reads no further. The run then has
+   no exit record that the daemon can read, so it ends as after a lost shim (point 10).
 6. **Process tree.** Every 2 seconds the shim lists its descendants by parent ID and by
    `CUE_RUN_ID`, and journals each one with its **pid and start time**.
 7. **Exit.** When the harness exits, the shim kills what is left of the tree (SIGTERM, then
    SIGKILL after 10 seconds), checking pid and start time before each signal. When the
    tree is empty, it appends the exit record and exits.
+
+   A cancel is a SIGTERM to the shim (SIGHUP and SIGINT act the same; an attach leaves
+   SIGINT to the harness). The shim handles these signals from the start of the run until
+   it has written the exit record. Only the first stop counts: a second cancel, or a cancel
+   during the cleanup, does not kill the shim, and the run still ends by its exit record.
+   A stop after the harness exited changes nothing, so a run that finished ends by how it
+   finished. A stop before the harness started keeps it from starting, and the run ends
+   `canceled`.
 8. **Leaks.** A tracked process that survives SIGKILL marks the run **leaked**. The key
    stays held for 10 minutes. Then the run is quarantined: the key frees, the process
    stays watched, and the inbox shows it with its pid and command line. Because the
@@ -1357,7 +1510,20 @@ The shim owns one run from start to exit record.
 ### Guard
 
 The guard is `cue hook`, registered as the harness's pre-call hook for **every** tool. For
-each call it asks the shim over `guard.sock`, and the shim decides by the policy.
+each call it asks the shim over the guard socket (`CUE_GUARD_SOCKET`), and the shim decides
+by the policy.
+
+**Only the hook asks.** A request to the guard socket could make up a call and get a grant
+(see Secrets), so two layers keep the run's commands away from it:
+
+- The socket is `runs/<run>.guard.sock`, outside the run directory. On Linux the sandbox
+  hides the state folder except the run directory and the item folders, so a command gets
+  `ENOENT`. On macOS the sandbox lets a command connect only to `report.sock`. The hook
+  runs outside the sandbox, as the harness's own child.
+- The shim checks the caller of each request by its pid (`LOCAL_PEERPID` on macOS,
+  `SO_PEERCRED` on Linux). The caller must run the cue binary (its executable file, as the
+  kernel knows it, is the shim's own file or the file at the spec's cue path) with the
+  arguments `hook`. Any other caller gets an error, and the hook denies.
 
 **It fails closed.** `cue hook` catches every error. On any error, on a timeout of its own
 (2 seconds), or when the shim does not answer, it denies (exit code 2). The adapter sets
@@ -1387,9 +1553,9 @@ start folder as their base, so `./**` names the same files after a `cd`.
 | Tool | Allowed when |
 |---|---|
 | Bash | every part of the command (split on `;`, `&&`, `\|\|`, `\|`, `$( )`, backticks) matches `policy.commands` or an `egress` rule; heredocs and `eval` are refused |
-| `gh` in Bash | also: an explicit `--repo` or a full URL, and that repo matches an entry of `policy.repos` (reads included). An entry is `owner/name`, or `owner/*` for every valid name of the owner; no other wildcard is valid |
-| Read, Grep, Glob | the path is in `policy.read` and not in the always-denied list |
-| Write, Edit | the path is in `policy.write` |
+| `gh` in Bash | also: an explicit `--repo` or a full URL, and that repo matches an entry of `policy.repos` (reads included). An entry is `owner/name`, or `owner/*` for every valid name of the owner; no other wildcard is valid. See "gh repositories" |
+| Read, Grep, Glob | the path is in `policy.read` and not in the always-denied list; no Grep or Glob pattern can match a sensitive name (`.e*`, `.e[n]v`, `**/.ENV`) |
+| Write, Edit | the path is in `policy.write`, and not in the never-writable list or a gate file of a loaded job |
 | WebFetch | the domain is in `policy.web` |
 | WebSearch | listed in `policy.web` as `search`; counted as egress |
 | Skill | the skill is in `policy.skills` |
@@ -1400,7 +1566,96 @@ start folder as their base, so `./**` names the same files after a `cd`.
 **Bash flags.** The guard refuses the run flags of `grep` (`--filter`, `--pager`, `--view`,
 `--query`, `--config`, `--save-config`, every prefix of 4 or more characters, `---`, and `-Q`),
 because ugrep runs a program or reads a configuration with them. `-o` and `-O` are write flags
-for every command except `grep`, where they only print.
+for every command except `grep`, where they only print. The guard finds the file of a write
+flag in every form: `-o file`, `-ofile`, `-o=file`, a group that holds the flag (`-uo file`,
+`-uofile`), `--output=file`, and a start of a long write flag of 4 or more characters
+(`--out=file`), which GNU programs read as the full flag. In a group, the first write letter
+after other letters counts as the flag, so `git log -Sfoo` reads as `-o` with the next word.
+Write `-S foo` instead.
+
+**Egress flags.** An egress command takes each flag as a separate word: a group of short
+flags or a short flag with an attached value (`-d@.env`, `-sK cfg`, `-Kcfg`) is refused,
+because the guard cannot tell which letters take a value. `curl`, `wget`, `git push`, and
+`gh api` take only the flags of their table in `internal/guard/egress.go` (`egressTables`).
+Every other flag is refused, so a flag that reads a file (`-K`, `--data-binary @f`,
+`--post-file`), writes one, runs a program (`--receive-pack`, `-e`), or names another
+destination (`--url`, `--next`, `--repo`) never passes. A flag in the rule itself is the
+policy author's. After the rule:
+
+- `curl` and `wget` take no operand: each one is another URL, with or without a scheme.
+- `git push` takes the name of a remote, then refspecs. A URL, a path, or an scp address
+  (`git@github.com:x/y.git`, `github.com:x/y.git`) is refused.
+- `gh api` takes one endpoint (see "gh repositories").
+
+Another egress command refuses the flags of `egressRefusedFlags` and every start of 4 or more
+characters of their long forms, and a word that names another place on the network: a URL
+with a scheme, a host and a path without a scheme (`hooks.slack.com/services/x`,
+`localhost:8080/x`), or an scp address (`user@host:path`, `host.example:path`).
+
+**gh repositories.** gh reads its flags with pflag, and the guard reads them the same way:
+
+- `gh api` takes one endpoint, `repos/<owner>/<name>` or a path below it, with no `..` or `.`
+  part, no `%` escape, no host, and no empty part. `gists`, `user`, `repositories/<id>`, and
+  `graphql` are refused: they reach repositories that the guard cannot name. A URL in a
+  header or a field names no repository. `-F` and `--field` are refused: `@file` reads a
+  file. `--input` gets the read check.
+- Another gh command names its repository with `--repo` or `-R`, a github.com URL, or an
+  `owner/name` operand. A `--repo` after a flag that can take a value (`--title --repo=x`) is
+  refused: gh reads it as that value and then uses the repository of the folder. Only the
+  long flags that take no value in every gh command (`--approve`, `--squash`, `--web`, and a
+  few more) may stand before it. A group of short flags that holds `R` (`-wR x`) and `--` are
+  refused.
+- A word that starts with a URL is read with `net/url`. It must be http or https on
+  `github.com` or `www.github.com`, with no user, no port, no escape, and no `..` part, and its
+  path names the repository. `https://x@github.com/evil/x` and `https://github.com:443/evil/x`
+  are refused. A host and a path without a scheme (`ghe.example.com/o/r`) are read the same
+  way. A URL inside other text, such as a body, names no repository.
+
+**Shell words.** The guard reads a command line by the rules of bash and of zsh with its
+default options, because Claude Code runs Bash calls in the user's shell. It refuses every
+form that makes the shell change a word after the guard checks it, so that the words the
+guard checks are the words that the command gets:
+
+- `$'...'` and `$"..."` quoting: `echo $'\'' ; sh -c id #'` is one `echo` to a reader that
+  does not know `$'`, and two commands to bash and zsh.
+- A `$` that starts no allowed variable, except before a blank, an operator, or the closing
+  double quote: `$[...]`, and zsh's `$~name`, `$=name`, `$^name`, `$+name`.
+- Unquoted `*`, `?`, and `[` (globs), and a brace list (`{a,b}`, `{1..3}`). `@{u}` and
+  `HEAD@{1}` hold no list and stay allowed.
+- A tilde at the start of a word other than `~` and `~/` (`~user`, `~+`, `~-`, `~1`), and a
+  tilde after `=` or `:`, which bash expands in a word that looks like an assignment.
+- zsh's `=cmd` at the start of a word (the path of `cmd`), a `<` inside a word (zsh's `<n-m>`
+  pattern), and a redirect target that starts with `!` (zsh's `>!` and `>>!`).
+
+A quoted pattern stays allowed: `grep -rn --include='*.go' x .`. Claude Code runs each zsh
+call with `NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES
+NO_EQUALS` after it loads the user's shell snapshot, so the zsh options that the user turns
+on, such as `extendedglob` (`^x`, `x~y`, `x#`), do not apply. The guard refuses `=cmd` all
+the same.
+
+**Safe builtins.** `echo`, `true`, `false`, `pwd`, and `sleep` need no entry in
+`policy.commands`. `date` needs none only with arguments that read no file: a `+format`,
+`-u`, `-R`, `-I`, `-d` or `--date` with a date, `-j`, `-n`, and `-v`. `date -f` reads a file
+of dates on Linux, and `date -r` the time of a file, so these need `date` in
+`policy.commands`, where the path checks apply.
+
+**Letter case on macOS.** A macOS volume ignores letter case by default, so `.ENV` is the
+file `.env`. On macOS the guard compares paths with the always-denied lists, the
+never-writable list, the state folder, and the config folder after it folds the case of both
+(`foldPath`): each rune becomes the lowest rune of its Unicode case-folding orbit, so the
+long s (`ſ`) is `S` and the Kelvin sign is `K`. The lists hold only ASCII names, and the
+Kelvin sign is the only rune that Unicode normalization turns into an ASCII letter, so the
+fold also covers the normalization of the volume. On Linux, names compare byte by byte.
+`policy.read` and `policy.write` keep an exact compare: a path in another case is outside
+them, and the guard refuses it.
+
+**Recursive searches and `.env`.** `grep -rn SECRET .` reads every file in the folder, and the
+guard cannot see which. The sandbox of every run denies `.env` and `.env.*` in the job's
+`cwd` (see "Containment, in layers"), so the search skips them. The Grep tool runs outside the
+sandbox: the guard refuses a pattern that can match a sensitive name, and Claude Code applies
+the `Read` deny rules of the always-denied list to Grep and Glob as a best effort. A Grep
+with no pattern on a folder that holds a `.env` file depends on those rules. The Claude Code
+build of the runs ships no Grep tool.
 
 **Egress rules** add checks: argument constraints (`channel`, repo), a cap of `max_egress`
 outbound calls per item in the run, and a scan that refuses a call whose arguments contain
@@ -1415,13 +1670,36 @@ works through `cue exec`:
    `cue exec --grant <id> -- gh pr comment 47 --repo acme/api …` through the
    hook's `updatedInput`. Testing confirmed the rewrite, and the agent's transcript keeps
    the original command.
-2. `cue exec` gets the secret from the shim with the grant ID, sets it only for that child
-   process, and runs the command. A grant works once, for 30 seconds. The child reads no
-   git or gh configuration that the run could write: git's global config is `/dev/null`,
-   and gh's config folder (`GH_CONFIG_DIR`) is `/var/empty`. A run may not read
-   `~/.config/gh/hosts.yml`, and gh stops when it cannot read its hosts file.
+2. `cue exec` gets the secret from the shim with the grant ID over `report.sock`, sets it
+   only for that child process, and runs the command. A grant works once, for 30 seconds.
+   The child reads no git or gh configuration that the run could write: git's global
+   config is `/dev/null`, and gh's config folder (`GH_CONFIG_DIR`) is `/var/empty`. A run
+   may not read `~/.config/gh/hosts.yml`, and gh stops when it cannot read its hosts file.
 3. A harness that cannot rewrite a call must instead have skills write the `cue exec` form
    themselves. The guard then matches the command after `--`.
+
+**Who gets the value.** Any command of the run can reach `report.sock`, so the shim gives
+a grant's value only to the `cue exec` process of that grant:
+
+- A grant ID holds 128 random bits (`crypto/rand`), so no process can guess one.
+- The first request for a grant spends it, also when a check below refuses the request.
+- The command in the request must be the grant's command, word for word.
+- The caller, by its pid (`LOCAL_PEERPID` on macOS, `SO_PEERCRED` on Linux), must run the
+  cue binary (by its executable file, as the kernel knows it) with exactly the arguments
+  `exec --grant <id> -- <the grant's words>`. A process cannot fake that file. Its
+  arguments are in its own memory, so the check of the file comes first.
+
+A refusal goes to `shim.log`, without the value.
+
+What stays open: `cue exec` puts the value in the environment of the granted command, a
+child process in the sandbox. Another process of the same user can read that
+environment while the command runs (`/proc/<pid>/environ` on Linux, `kern.procargs2` on
+macOS). On Linux each Bash call has its own PID namespace, so only a process of the same
+Bash call sees the command, and the guard allows a granted command only as one command.
+On macOS a process that an earlier Bash call left running can read it. The full fix is a
+shim that runs the granted command itself, with the value, and gives the run only the
+output. That command then needs a sandbox of its own, with the run's limits, which the
+shim does not have today.
 
 **Secret sources** are in `config.yaml`, never in a job file. A job only names a secret.
 
@@ -1439,7 +1717,9 @@ and `XDG_RUNTIME_DIR` when the daemon has them, so that `secret-tool` finds the 
 A run does not get those two variables. It gets an argv list, not a shell
 string. Its trimmed stdout is the value. A non-zero exit, empty output, or the `timeout`
 (10s by default) fails the grant. The error names the command and its stderr, never the
-value. A timeout kills the command's process group. `cache` reuses a value for that time;
+value. The error of a grant goes to the daemon log; the run gets only that the source
+failed, because the stderr of a source can hold more than its name. A timeout kills the
+command's process group. `cache` reuses a value for that time;
 it is off by default. A changed source, or a failed command, is never served from the cache.
 
 cue does not handle token refresh. The shim gets each secret at the start of the run, for
@@ -1467,7 +1747,7 @@ a cache that the next task reads. Such a run gets its cache in the out folder of
 item folder after the run, so the disk use is temporary.
 
 **Spikes.** A spike is a small experiment that a design depends on. A job with
-`policy.spike` (`timeout`, default 5m, at most 10m; `max`, default 3, at most 10; `max` times
+`policy.spike` (`timeout`, default 5m, at most 9m30s; `max`, default 3, at most 10; `max` times
 `timeout` must fit in `limit.timeout`) may run one script, `out/spikes/<n>/run.sh`, that the
 model wrote in the out folder of an item. `policy.commands` does not change: `sh`, `python`,
 and `go run` stay refused. The guard allows a call only when it is one command with one word
@@ -1516,20 +1796,25 @@ Some tests fail only because of the sandbox: they bind a Unix socket, listen on 
 read the `kern.boottime` sysctl. They skip when `CUE_TEST_SANDBOX` is set and print why. CI
 never sets it, so CI runs every test.
 
-The sandbox fences the script and the test themselves, not the guard. For a job with
-`policy.spike` or `policy.test`, the sandbox settings add three groups: `denyRead` holds the credential paths of
-`AlwaysDeniedPaths` with `~` resolved, `~/.config/gh`, the state folder, and `.env` files in
-the job's `cwd`; `allowRead` takes the item folders back out of the denied state folder; and
-`denyWrite` holds `out/doc.md`, `out/summary.md`, and `out/council/` of each item. The report
-socket stays open, because the settings are per run and the chair needs it. The script has
-no path to it in its environment, and the state folder is unreadable to it. A job without
-`policy.spike` and `policy.test` gets the settings that it had before.
+The sandbox fences the script and the test themselves, not the guard. The sandbox of every
+run denies the state folder and the `.env` and `.env.*` files in the job's `cwd` in
+`denyRead`, and `allowRead` takes the run folder, the item folders, and the shared Go cache
+of a job that builds Go (and runs no code) back out of the denied state folder. So no Bash
+command reads `forward.secret`, another run, or another item, even through a shell expansion
+that the guard missed. For a job with `policy.spike` or `policy.test`, the sandbox settings
+add two groups: `denyRead` also holds the credential paths of `AlwaysDeniedPaths` with `~`
+resolved and `~/.config/gh`; and `denyWrite` holds `out/doc.md`, `out/summary.md`, and
+`out/council/` of each item. Such a job never gets the shared Go cache. The report socket
+stays open, because the settings are per run and the chair needs it. The script has no path
+to it in its environment, and the state folder is unreadable to it.
 
 **`cue guard test job:<name> -- <command>`** and `cue guard test job:<name> --tool WebFetch
 --input '{"url": "…"}'` print the decision and the rule that made it, without a run.
 
 Every decision, allowed or denied, goes to the journal and then to `egress_log` with the
-run, item, `agent_id`, tool, arguments, rule, and reason.
+run, item, `agent_id`, tool, arguments, rule, and reason. In the arguments, the value of
+each secret that the scan knows becomes `[secret <name>]`, so a call that the secret scan
+refuses does not store the value.
 
 ### Containment, in layers
 
@@ -1541,6 +1826,7 @@ run, item, `agent_id`, tool, arguments, rule, and reason.
 | Credential denial | secrets hidden from Bash | `sandbox.credentials.envVars` |
 | Clean environment | only `PATH`, `HOME`, `LANG`, `TERM`, `CUE_*` | the shim |
 | Control socket | refuses any process in a run's tree or with `CUE_RUN_ID`; fails closed: a caller that it cannot identify is refused | `LOCAL_PEERPID` (macOS), `SO_PEERCRED` (Linux) |
+| Guard socket, grants | the guard socket answers only `cue hook`, and is outside the run directory; a grant's value goes only to the `cue exec` of that grant | the shim, by `LOCAL_PEERPID` (macOS), `SO_PEERCRED` (Linux) |
 | Probe | proves the layers above loaded | the shim |
 | MCP servers | which MCP servers a run has at all | `--mcp-config <run>/mcp.json --strict-mcp-config` from `mcp_servers`; `--strict-mcp-config` alone when the policy names no MCP tool |
 
@@ -1551,6 +1837,27 @@ holds `~/.claude/projects/**`: the transcripts of Claude Code sessions hold file
 tool results. The guard, the Claude Code permission rules (`Read`, `Grep`, `Edit`), and the
 sandbox `denyRead` all refuse it. The harness process is not sandboxed, so Claude Code still
 writes and resumes its own transcript.
+
+**Gate files.** The daemon runs a job's gate outside the sandbox, with the secrets of
+`gate.env`: `<gate folder>/.cue/run.ts`, the gate file, and the modules that it imports. A run
+never writes them. The never-writable list holds `**/.cue` and `**/.cue/**`. When a run
+starts, the daemon lists the gate files of every loaded job (`gate.ProtectedFiles`): the gate
+file, each `.ts` file of its folder, its `.cue` folder, each local module that these import
+(followed through imports), each word of a command gate that names a file, and the job
+sources of a rendered job file. The spec gives the list to the guard (`Context.GateFiles`),
+and the adapter adds an `Edit` deny rule and a sandbox `denyWrite` entry for each. `cue
+validate` fails when `policy.write` covers one of the job's own gate files.
+
+**Agent instructions.** A file that gives an agent its instructions changes what later runs
+in that folder do: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, and the `.claude` folder with
+its skills, agents, commands, and hooks. A run never writes them (`job.InstructionFiles`), in
+any folder. `policy.write_instructions` lists the names that a job may write where
+`policy.write` or an item `out` folder allows it: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
+or `.claude`. `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, and
+`~/.claude` stay never writable. The `build` job of dev-cue lists `AGENTS.md`, so that a build
+can update the package table of cue in its checkout; the PR shows the change. The guard and
+the `Edit` rules hold the list. The sandbox does not: its `denyWrite` takes no glob outside a
+real folder, and a path that does not exist gets a placeholder on Linux.
 
 **Linux entries.** The guard lists are shared by both platforms; a Linux path matches
 nothing on macOS. The always-denied reads add `~/.local/share/keyrings`,
@@ -1635,9 +1942,18 @@ gives a note for a job that names one of these tools without it.
 | Class | Examples | Items | Holds |
 |---|---|---|---|
 | item | the skill exits non-zero | "failed" row | `failures` after 3 in a row |
-| harness | auth, HTTP 429, usage limit, unparsable stream, wrong version, probe missing | "harness failure" row | `harness` on every job that uses it; one probe every 10m; one notification; one `harness:` inbox row |
+| job | the job's `cwd` is not a folder; the command of harness exec is not found or cannot run | "canceled" row, requeue + 1 | `failures` on that job only; one notification |
+| harness | auth, HTTP 429, usage limit, unparsable stream, wrong version, probe missing, the harness binary not found | "harness failure" row | `harness` on every job that uses it; one probe every 10m; one notification; one `harness:` inbox row |
 | budget | `max_cost`, `daily_cost` | "canceled" row | `budget` for a daily limit |
 | shim lost | the shim died without an exit record, or the machine rebooted | "shim lost" row | none |
+
+**Start failures.** The shim checks the run's working folder before it starts the process:
+the process start, which has a `SysProcAttr`, reports a missing folder as a missing program.
+The exit record of a start failure has a reason: `cwd` for the folder, `command` when
+`Argv[0]` is not found or cannot run, and `start` for a cause of the shim itself (a socket,
+a file of the run folder). `cwd` is class `job` for every harness. `command` is class `job`
+for harness exec, whose `Argv[0]` is the job's own command, and class `harness` for
+claude-code, whose `Argv[0]` is the harness binary. `start` is class `harness`.
 
 The model's usage limit (the text "You've hit your 5-hour limit") has class `harness`. The
 hold of the harness keeps the text of the harness, and `cue why` names it `model_limit`.
@@ -1728,6 +2044,26 @@ from its own launchd agent every 5 minutes. It alerts only when **both** are tru
 counted from the later of boot time and wake time (`kern.waketime`). Right after wake it
 does not alert. `cue inbox --count` prints `!` when the watchdog would alert.
 
+One daemon serves one state folder. At start, the daemon takes an exclusive `flock` on
+`daemon.lock` in the state folder and holds it until its process ends. It writes its pid and
+process start value into that file. A second daemon on the same folder tries for 2 seconds,
+then exits with an error that names the first daemon's pid. It refuses before it opens the
+store or touches the control socket, so the first daemon keeps its socket. The lock file is
+close-on-exec: shims, runs, gates, and forwarders never hold the lock, so a restarted daemon
+gets the lock while the runs of the old daemon go on. Only `cue daemon` takes the lock.
+
+The service manager runs one daemon, but `CUE_HOME` can name another state folder, such as a
+sample daemon's. The watchdog reads the heartbeat of `CUE_HOME`, so it acts on the service
+only when the service daemon serves `CUE_HOME`: the service daemon's pid and start value are
+in that folder's `daemon.lock`. A service daemon from before the lock writes no lock file;
+it serves `CUE_HOME` when no live daemon holds the lock and its own environment names that
+folder (`CUE_HOME`, or the default folder under `HOME`). Otherwise the watchdog prints why
+and does nothing. When the service daemon runs but its heartbeat is older than 10 minutes,
+the watchdog sends it `SIGQUIT`, which writes its stacks to the log, and the service manager
+starts it again. `cue doctor` and `cue daemon status` print a `home` line that names the
+state folder of the service daemon; in `cue doctor` a service of another folder is a
+warning (`▲`).
+
 On Linux, the watchdog is `cue-watchdog.service`, a oneshot unit that `cue-watchdog.timer`
 starts. These rules apply:
 
@@ -1777,12 +2113,34 @@ canaries** in a throwaway run:
 - **The upgrade check.** `test/upgrade-check.sh` starts the new binary on state that the
   last release wrote, and checks that the jobs and items are unchanged. It skips, with a
   message, when no earlier release has an archive for the platform.
-- **The release.** A tag needs the notes file `docs/releases/<tag>.md` and a commit on
-  `main`. The workflow builds four archives on Linux, tests the linux/amd64 archive that
-  ships (the darwin archives are tested on a Mac before the tag), and creates the release
-  as a draft. It makes the release public after every
-  file is uploaded. A failed run leaves a draft, which the next run deletes. A public
-  release is never replaced.
+- **Pinned actions.** Each action in a workflow is pinned to a full commit SHA, with its
+  version in a comment (`uses: actions/checkout@<sha> # v4.4.0`). A tag can move; a SHA
+  cannot. `test/workflow-check.sh`, which `test/ci.sh` runs, fails on an action that is not
+  pinned. To update an action, resolve the SHA of the new tag with
+  `gh api repos/<owner>/<action>/git/ref/tags/<tag>` (an annotated tag needs one more step,
+  `gh api repos/<owner>/<action>/git/tags/<sha>`), and change the SHA and the comment.
+- **The release.** A tag needs the notes file `docs/releases/<tag>.md`
+  (`test/release-check.sh`) and a commit on `main`. The workflow has two jobs:
+  - `build` checks the tag and the notes file, runs `test/ci.sh`, builds four archives on
+    Linux, and tests the linux/amd64 archive that ships (the darwin archives are tested on
+    a Mac before the tag). Its token can only read.
+  - `publish` deletes the draft of an earlier run, creates the release as a draft, uploads
+    the files, and makes the release public after every file is uploaded. It stops when
+    the tag already has a public release, so a public release is never replaced. It is the
+    only job whose token can write to the repository.
+
+  `publish` checks out no code of the repository; it takes the archives that `build`
+  uploaded as a workflow artifact. `test/workflow-check.sh` fails on a write permission in
+  any other job, and on a checkout in a job with a write permission.
+- **No signature (a known gap).** `SHA256SUMS` comes from the same release as the
+  archives, so it finds a broken download, not a changed release. The archives have no
+  signature and no build provenance attestation, and the darwin binaries are not
+  notarized. `actions/attest-build-provenance` would add an attestation that is signed
+  outside the release, but GitHub offers attestations in a private repository only on
+  GitHub Enterprise Cloud, and the release runs in a private repository. On a plan or a
+  repository that has them, add an `attest` job between `build` and `publish` with
+  `id-token: write` and `attestations: write`, no checkout, and the archives from the
+  workflow artifact; allow those two permissions in `test/workflow-check.sh`.
 
 ### Store
 
@@ -1912,19 +2270,40 @@ peer-pid check. Every CLI command takes `--json`.
 | `GET /queue?job=` | `cue queue [job:<name>]` | header, job state and detail |
 | `GET /why?ref=` (`item:<id>` or `job:<name>`) | `cue why item:<id> \| job:<name>` | detail block of a job and of an item |
 | `GET /status` (running, slots, queued, borrowed, `config_error`) | `cue daemon status` | header; `config_error` on the Settings Global tab |
-| `POST /items/{id}/retry`, `/runs/{id}/retry` | `cue retry item:<id> \| run:<id>` | `R` |
+| `POST /retry` `{"Ref": "item:<id>"}` → `{"message": "item:<id> is ready again"}` | `cue retry item:<id> \| run:<id>` | `R` |
 | `POST /runs/{id}/reply` `{"answers": {}, "message": ""}` | `cue reply run:<id> --answer item:<id>=… [--message …]` | `r` |
 | `POST /runs/{id}/attach` (registers the client's shim) | `cue attach run:<id> [--new-window] [--no-wait]` | `a` |
 | `POST /runs/{id}/cancel` | `cue cancel run:<id>` | `x` |
-| `POST /dismiss` `{"refs": []}` | `cue dismiss <ref> …` | `d` |
+| `POST /dismiss` `{"refs": []}`; a bare `job:`, `harness:`, or `lifecycle:` ref dismisses each of its inbox rows | `cue dismiss <ref> …` | `d` |
 | `GET /runs`, `/runs/{id}` | `cue runs [--follow]`, `cue show <ref>` | Runs tab, `⏎` |
 | `GET /inbox` | `cue inbox [--count]` | `i` |
 | `GET /board?lifecycle=&all=` | `cue board [lifecycle:<name>] [--all]` | Board tab (a later slice) |
 | `GET /logs/{ref}` | `cue logs <ref>` | `L` |
 | `GET /items/{id}/checks` (oldest first) | `cue logs item:<id>` | — |
+| `GET /jobs/{job}/checks?limit=` (newest first) | `cue logs job:<name>`, `cue show job:<name>` | Gate log tab |
 | `GET /audit?job=&run=` | `cue audit [<ref>]` | Run screen |
 | `GET /harnesses`, `POST /harnesses/{name}/probe` | `cue harness status`, `cue harness probe` | — |
 | `GET /events` (SSE) | `cue runs --follow` | live |
+
+An unknown job, run, item, or harness is an error: the route answers 404 with
+`{"error": "no job <name>"}` (or `no run <id>`, `no item <id>`, `no harness <name>`) and
+changes nothing. A job is known when it has a job file, loaded or not, or a row in the store.
+An unknown status in `GET /items` or `GET /runs` is a 400. The CLI refuses a ref with an empty
+name, a ref of an unknown kind such as `foo:bar`, and an extra argument, before it calls the
+daemon. `cue check` exits 1 when the gate fails.
+
+Every path value of a route (`{job}`, `{name}`, `{hold}`, `{id}`, `{run}`) must be a valid
+name (`job.ValidName`): it starts with a letter or digit, holds only letters, digits, `.`,
+`_`, and `-`, and has no `..`. The mux decodes `%2F`, so `/jobs/..%2Fx/remove` gives the
+value `../x`. One wrapper (`checkPathValues`) checks every route and answers 400 before the
+handler runs, so no route joins such a value into a path or stores a row for it.
+
+The token compare is constant-time. A caller is inside a run, and gets 403, when it has
+`CUE_RUN_ID`, when it or an ancestor is a run's shim or a process that the shim tracked, or
+when its process group is the group of a tracked process. The group check finds a process
+whose parent exited: the system makes it a child of process 1, but it keeps the group of the
+run's harness. A process that leaves the group (`setsid`), clears its environment, and loses
+its parent before the shim's next scan of the tree (every 2 seconds) is not found.
 
 ### Inbox
 

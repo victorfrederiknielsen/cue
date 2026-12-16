@@ -259,7 +259,7 @@ The guard denies by default and fails closed.
 | Sandbox | Bash runs in the Claude Code sandbox: network only to `policy.hosts`, and writes only to `policy.write`. |
 | Probe | The first call of every run must reach the guard within 30 seconds, or cue stops the run. |
 | Control socket | It refuses every process inside a run. cue opens no TCP port for control. |
-| Never touched | A run never reads credential stores (keyrings, `~/.gnupg`, `~/.kube/config`, the `gh` and Claude Code logins, the transcripts in `~/.claude/projects`), and never writes files that start other programs (services, shell start files, git config, cue's own files). |
+| Never touched | A run never reads credential stores (keyrings, `~/.gnupg`, `~/.kube/config`, the `gh` and Claude Code logins, the transcripts in `~/.claude/projects`), and never writes files that start other programs (services, shell start files, git config, cue's own files, the gate files of the loaded jobs), and never writes agent instructions (`CLAUDE.md`, `AGENTS.md`, `.claude/`) unless `policy.write_instructions` names them. |
 
 `cue audit` lists every guard decision. Why cue has a guard as well as a sandbox: the
 Claude Code sandbox contains Bash only, and Read, Grep, Glob, WebFetch, and MCP calls go
@@ -273,7 +273,8 @@ What cue guarantees:
 - **No loops.** Attempts and requeues have limits. An item that uses them up is `stuck`.
 - **No stale locks.** A key belongs to a live process, so a crash frees it. A daemon
   restart takes over the runs that are still going.
-- **Your pause stays.** Clearing a hold never resumes a job that you paused.
+- **Your pause stays.** Clearing a hold never resumes a job that you paused. A budget hold
+  that you clear stays clear for the rest of the day.
 
 ## Day to day
 

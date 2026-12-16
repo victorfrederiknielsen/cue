@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -97,7 +96,12 @@ type Plan struct {
 	Name    string   `json:"name"`
 	Jobs    []string `json:"jobs"` // in stage order
 	Entries []Entry  `json:"entries"`
+	loaded  map[string]*job.Job
 }
+
+// Job returns a job of the plan as the source folder holds it, merged with the lifecycle of
+// the source folder, or nil.
+func (p *Plan) Job(name string) *job.Job { return p.loaded[name] }
 
 // Count returns the number of entries of a kind.
 func (p *Plan) Count(kind string) int {
@@ -119,9 +123,6 @@ func (p *Plan) Find(kind, label string) *Entry {
 	}
 	return nil
 }
-
-// importRe finds the relative imports of a gate.
-var importRe = regexp.MustCompile(`from\s+["'](\.{1,2}/[^"']+)["']`)
 
 // PlainName checks that a name is a plain file name: no "/", no "..", no leading ".".
 func PlainName(name string) error {
@@ -188,7 +189,7 @@ func PlanFor(src, name string, dest Dest) (*Plan, error) {
 		return nil, fmt.Errorf("lifecycle:%s has a handover problem: %s", name, strings.Join(probs, "; "))
 	}
 
-	p := &Plan{Name: name, Jobs: l.Jobs()}
+	p := &Plan{Name: name, Jobs: l.Jobs(), loaded: jobs}
 	seen := map[string]bool{}
 	add := func(e Entry) {
 		if seen[e.Kind+"\x00"+e.Dst] {
@@ -213,8 +214,15 @@ func PlanFor(src, name string, dest Dest) (*Plan, error) {
 			cwd = filepath.Join(dest.Home, strings.TrimPrefix(cwd, "~"))
 		}
 		hasGate := j.Gate != nil && j.Gate.File != ""
-		if (hasGate || j.Skill != "") && cwd == "" {
-			return nil, fmt.Errorf("job:%s has no cwd, so cue cannot place its gate or skill", n)
+		// A skill of a plugin (plugin:name) comes with the plugin: the install copies nothing.
+		localSkill := j.Skill != "" && !strings.Contains(j.Skill, ":")
+		if hasGate || localSkill {
+			if cwd == "" {
+				return nil, fmt.Errorf("job:%s has no cwd, so cue cannot place its gate or skill", n)
+			}
+			if err := checkCwd(cwd, dest.Home); err != nil {
+				return nil, fmt.Errorf("job:%s: %w", n, err)
+			}
 		}
 		if hasGate {
 			rel := j.Gate.File
@@ -225,6 +233,9 @@ func PlanFor(src, name string, dest Dest) (*Plan, error) {
 			if rel == ".." || strings.HasPrefix(rel, "../") {
 				return nil, fmt.Errorf("job:%s: gate.file %q must stay inside the cwd", n, j.Gate.File)
 			}
+			if err := plainPath(rel); err != nil {
+				return nil, fmt.Errorf("job:%s: gate.file: %w", n, err)
+			}
 			files, err := gateFiles(src, rel)
 			if err != nil {
 				return nil, fmt.Errorf("job:%s: %w", n, err)
@@ -233,7 +244,7 @@ func PlanFor(src, name string, dest Dest) (*Plan, error) {
 				add(Entry{Kind: KindGate, Label: f, Gate: i == 0, Src: filepath.Join(src, f), Dst: filepath.Join(cwd, f)})
 			}
 		}
-		if j.Skill != "" {
+		if localSkill {
 			if err := PlainName(j.Skill); err != nil {
 				return nil, fmt.Errorf("job:%s: skill name %w", n, err)
 			}
@@ -293,22 +304,18 @@ func gateFiles(src, rel string) ([]string, error) {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
 		out = append(out, rel)
-		if !scannable(rel) {
-			return nil
-		}
 		b, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
 		var next []string
-		for _, m := range importRe.FindAllSubmatch(b, -1) {
-			imp := string(m[1])
-			target := filepath.Clean(filepath.Join(filepath.Dir(rel), imp))
-			if target == ".." || strings.HasPrefix(target, "../") {
-				return fmt.Errorf("%s imports %s, which is outside the source folder", rel, imp)
+		for _, imp := range Imports(b) {
+			target, err := importTarget(rel, imp)
+			if err != nil {
+				return err
 			}
-			if strings.HasPrefix(target, ".cue/") || strings.Contains(target, "/.cue/") {
-				continue // the kit; cue gate init writes it
+			if target == "" {
+				continue
 			}
 			if _, err := os.Lstat(filepath.Join(src, target)); err != nil {
 				return fmt.Errorf("%s imports %s, which is not in the source folder", rel, imp)
@@ -328,12 +335,87 @@ func gateFiles(src, rel string) ([]string, error) {
 	return out, nil
 }
 
-func scannable(rel string) bool {
-	switch filepath.Ext(rel) {
-	case ".ts", ".mts", ".cts", ".js", ".mjs", ".cjs":
-		return true
+// checkCwd checks the folder that gets the gates and skills of a job: an absolute path that is
+// not the home folder and does not hold it. home is Dest.Home; the home folder of the user
+// counts too.
+func checkCwd(cwd, home string) error {
+	if !filepath.IsAbs(cwd) {
+		return fmt.Errorf("cwd %q is not an absolute path", cwd)
 	}
-	return false
+	cwd = filepath.Clean(cwd)
+	homes := []string{home}
+	if h, err := os.UserHomeDir(); err == nil {
+		homes = append(homes, h)
+	}
+	cwds := []string{cwd}
+	if r, err := filepath.EvalSymlinks(cwd); err == nil {
+		cwds = append(cwds, r)
+	}
+	refuse := fmt.Errorf("cwd %s is the home folder or a folder that holds it; cue install does not write gates and skills there", cwd)
+	for _, c := range cwds {
+		if c == string(filepath.Separator) {
+			return refuse
+		}
+	}
+	for _, h := range homes {
+		if h == "" || !filepath.IsAbs(h) {
+			continue
+		}
+		hs := []string{filepath.Clean(h)}
+		if r, err := filepath.EvalSymlinks(h); err == nil {
+			hs = append(hs, r)
+		}
+		for _, h := range hs {
+			for _, c := range cwds {
+				if c == h || strings.HasPrefix(h, c+string(filepath.Separator)) {
+					return refuse
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// importTarget returns the file, relative to the source folder, that the module name imp
+// names in the file rel. It returns "" for a module that the install does not copy: a
+// package, a node: module, or the kit in a .cue folder. It refuses a local module that is
+// not a .ts file, that is outside the source folder, or whose path has a dot-folder or a
+// dot-file.
+func importTarget(rel, imp string) (string, error) {
+	if strings.HasPrefix(imp, "/") || strings.HasPrefix(imp, "file:") {
+		return "", fmt.Errorf("%s imports %s, which is outside the source folder", rel, imp)
+	}
+	if !strings.HasPrefix(imp, "./") && !strings.HasPrefix(imp, "../") {
+		return "", nil
+	}
+	target := filepath.Clean(filepath.Join(filepath.Dir(rel), imp))
+	if target == ".." || strings.HasPrefix(target, "../") {
+		return "", fmt.Errorf("%s imports %s, which is outside the source folder", rel, imp)
+	}
+	parts := strings.Split(target, "/")
+	for _, part := range parts[:len(parts)-1] {
+		if part == ".cue" {
+			return "", nil // the kit; cue gate init writes it
+		}
+	}
+	if err := plainPath(target); err != nil {
+		return "", fmt.Errorf("%s imports %s: %w", rel, imp, err)
+	}
+	return target, nil
+}
+
+// plainPath checks a clean relative path of a gate or a file that a gate imports: it is a
+// .ts file, and no part of it starts with a dot.
+func plainPath(rel string) error {
+	if !strings.HasSuffix(rel, ".ts") {
+		return fmt.Errorf("%s is not a .ts file; cue install copies only .ts files", rel)
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if strings.HasPrefix(part, ".") {
+			return fmt.Errorf("%s has a part that starts with a dot; cue install does not write a dot-file or into a dot-folder", rel)
+		}
+	}
+	return nil
 }
 
 // regularInside checks that path is a regular file, not a symlink, and that it stays inside src.

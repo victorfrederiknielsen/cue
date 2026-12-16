@@ -1,16 +1,28 @@
 #!/bin/zsh
-# Checks the forwarder end to end on an isolated daemon in /tmp/cue-fwd: the daemon runs a
-# fake `gh` that posts signed deliveries to POST /hooks, and a gate check must start within
-# 2 seconds of a post. It never touches your own daemon, and it needs no network and no real gh.
-# Stop a kept daemon with: kill $(cat /tmp/cue-fwd/daemon.pid)   (keep it with KEEP=1)
+# Checks the forwarder end to end on an isolated daemon in a new folder /tmp/cue-fwd.XXXXXX:
+# the daemon runs a fake `gh` that posts signed deliveries to POST /hooks, and a gate check
+# must start within 2 seconds of a post. It never touches your own daemon, and it needs no
+# network and no real gh. KEEP=1 keeps the daemon and the folder; the script prints the
+# folder and the command that stops the daemon.
 set -u
 cd ${0:A:h}/..
-E=/tmp/cue-fwd
 PORT=${PORT:-7462}
 CUE=$PWD/bin/cue
 go build -o $CUE ./cmd/cue || exit 1
-[ -f $E/daemon.pid ] && kill $(cat $E/daemon.pid) 2>/dev/null; sleep 0.5
-rm -rf $E; mkdir -p $E/c/jobs $E/w/bin
+# The folder is short: the daemon's socket path has a limit of 104 bytes on macOS.
+E=$(mktemp -d /tmp/cue-fwd.XXXXXX) || exit 1
+DPID=
+cleanup() {
+  if [ -n "${KEEP:-}" ]; then
+    print "kept $E; stop the daemon with: kill $DPID"
+  else
+    [ -n "$DPID" ] && { kill $DPID 2>/dev/null; sleep 1 }
+    [ -f $E/w/gh.pid ] && kill $(cat $E/w/gh.pid) 2>/dev/null
+    rm -rf $E
+  fi
+}
+trap cleanup EXIT
+mkdir -p $E/c/jobs $E/w/bin
 export CUE_HOME=$E/s CUE_CONFIG=$E/c CUE_NO_NOTIFY=1
 PATH=$(dirname $CUE):$PATH
 wait_for() { for i in {1..$(( $1 * 10 ))}; do eval "$2" && return 0; sleep 0.1; done; return 1 }
@@ -92,7 +104,7 @@ gate:
 EOF
 
 $CUE daemon > $E/daemon.out 2>&1 &
-print $! > $E/daemon.pid
+DPID=$!
 wait_for 5 "$CUE jobs >/dev/null 2>&1" || { cat $E/daemon.out; exit 1 }
 $CUE resume job:on-push >/dev/null
 
@@ -134,6 +146,6 @@ print "\n== cue stats"
 $CUE stats --since 1d | grep -A3 'on-push' | sed 's/^/  /'
 $CUE stats --since 1d | grep -q 'missed events' && ok "stats shows the missed events" || bad "no missed events line"
 
-if [ -z "${KEEP:-}" ]; then kill $(cat $E/daemon.pid); sleep 1; kill $(cat $E/w/gh.pid) 2>/dev/null; fi
+# The trap stops the daemon and the fake gh, and removes the folder, unless KEEP is set.
 print
 [ $fails = 0 ] && print "all forwarder checks passed" || { print "$fails failed"; exit 1 }

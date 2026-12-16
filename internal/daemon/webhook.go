@@ -12,7 +12,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/victorfrederiknielsen/cue/internal/config"
@@ -23,12 +25,31 @@ import (
 // MaxHookBody is the largest webhook body that cue takes.
 const MaxHookBody = 1 << 20
 
+// Limits of the webhook listener.
+const (
+	// maxHookHeaderBytes caps the request line and the headers of a webhook request.
+	maxHookHeaderBytes = 64 << 10
+	// maxHookID caps the event name and the delivery ID of a delivery, in bytes.
+	maxHookID = 200
+	// maxRejectsPerMinute caps the rows that refused webhook requests write in one minute.
+	maxRejectsPerMinute = 60
+	// bodyReplayWindow is how long a signed body counts as taken by a job.
+	bodyReplayWindow = 24 * time.Hour
+)
+
+// hookRefusalFloor is the shortest time from the start of a refused webhook request to its
+// 404. Tests set it to 0.
+var hookRefusalFloor = 100 * time.Millisecond
+
 // HookRequest is one delivery for a job: from the webhook listener or from cue fire.
 type HookRequest struct {
 	Event    string          `json:"event"`
 	Delivery string          `json:"delivery"`
 	Data     json.RawMessage `json:"data"`
 	Source   string          `json:"-"`
+	// Signed is true when the listener checked an HMAC signature of the body: the github
+	// and hmac modes, and the fan-out route. Deliver then refuses a replay of the body.
+	Signed bool `json:"-"`
 	// Repo is the repository of the forward entry that verified the delivery, from the
 	// config. It is empty on the job route and for cue fire.
 	Repo string `json:"-"`
@@ -62,54 +83,131 @@ func (d *Daemon) serveWebhooks() (*http.Server, error) {
 			d.logf("webhook listener on %s is not loopback-only; every job still needs its secret", l.Addr())
 		}
 	}
-	srv := &http.Server{Handler: d.hookHandler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: d.hookHandler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+		MaxHeaderBytes: maxHookHeaderBytes}
 	go srv.Serve(l)
 	d.logf("webhook listener on http://%s/hooks/<job>", l.Addr())
 	return srv, nil
 }
 
-// hookHandler serves POST /hooks/<job> and nothing else. An unknown job, a job without
-// trigger.webhook, a missing secret, and a bad signature all get the same 404, so a
-// caller cannot learn which jobs exist.
+// hookHandler serves POST /hooks/<job> and POST /hooks, and nothing else. An unknown job,
+// a job without trigger.webhook, a missing secret, a bad signature, and every other path
+// get the same 404, so a caller cannot learn which jobs exist.
 func (d *Daemon) hookHandler() http.Handler {
 	mux := http.NewServeMux()
-	notFound := func(w http.ResponseWriter) { hookReply(w, HookResult{Code: 404, Status: "not found"}) }
-	mux.HandleFunc("POST /hooks/{job}", func(w http.ResponseWriter, r *http.Request) {
-		name := r.PathValue("job")
-		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxHookBody))
-		if err != nil {
-			var tooBig *http.MaxBytesError
-			if errors.As(err, &tooBig) {
-				hookReply(w, HookResult{Code: 413, Status: "too large", Detail: fmt.Sprintf("the body is over %d bytes", MaxHookBody)})
-				return
-			}
-			hookReply(w, HookResult{Code: 400, Status: "bad request", Detail: err.Error()})
+	mux.HandleFunc("POST /hooks/{job}", d.jobHook)
+	mux.HandleFunc("POST /hooks", d.fanOut)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { hookRefuse(w, time.Now()) })
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The mux answers a path such as /hooks/../jobs/x with a redirect to its clean form.
+		// A path that is not clean gets the 404 instead, and never reaches the mux.
+		if r.URL.Path != path.Clean(r.URL.Path) {
+			hookRefuse(w, time.Now())
 			return
 		}
-		j, ok := d.Job(name)
-		if !ok || j.Trigger.Webhook == nil {
-			notFound(w)
-			return
-		}
-		wh := j.Trigger.Webhook
-		req := HookRequest{Event: hookEvent(r), Delivery: hookDelivery(r), Data: raw, Source: "webhook"}
-		secret, err := d.Secret(wh.Secret)
-		if err != nil {
-			d.logf("job %s: webhook refused: %v", name, err)
-			d.logRejected(name, req, "the secret "+wh.Secret+" cannot be read")
-			notFound(w)
-			return
-		}
-		if !VerifyHook(wh.Signature, secret, r.Header, raw) {
-			d.logRejected(name, req, "bad signature ("+wh.Signature+")")
-			notFound(w)
-			return
-		}
-		hookReply(w, d.Deliver(name, req))
+		mux.ServeHTTP(w, r)
 	})
-	mux.HandleFunc("POST /hooks", func(w http.ResponseWriter, r *http.Request) { d.fanOut(w, r) })
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
-	return mux
+}
+
+// jobHook serves POST /hooks/<job>. A refusal does the same work for every job name: one
+// signature check and one rejected row.
+func (d *Daemon) jobHook(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	name := r.PathValue("job")
+	raw, ok := readHookBody(w, r)
+	if !ok {
+		return
+	}
+	req, ok := hookRequest(w, r, raw, "webhook")
+	if !ok {
+		return
+	}
+	var wh *job.Webhook
+	if j, ok := d.Job(name); ok {
+		wh = j.Trigger.Webhook
+	}
+	if wh == nil {
+		VerifyHook(job.SignatureGitHub, "no job", r.Header, raw)
+		d.logRejected("*", req, "no job with trigger.webhook: "+hookJobName(name))
+		hookRefuse(w, start)
+		return
+	}
+	secret, err := d.Secret(wh.Secret)
+	if err != nil {
+		d.logf("job %s: webhook refused: %v", name, err)
+		d.logRejected(name, req, "the secret "+wh.Secret+" cannot be read")
+		hookRefuse(w, start)
+		return
+	}
+	if !VerifyHook(wh.Signature, secret, r.Header, raw) {
+		d.logRejected(name, req, "bad signature ("+wh.Signature+")")
+		hookRefuse(w, start)
+		return
+	}
+	req.Signed = wh.Signature != job.SignatureToken
+	hookReply(w, d.Deliver(name, req))
+}
+
+// hookJobName returns the job name of a refused request for its row: the name when it is a
+// valid job name of at most 100 bytes, and a placeholder otherwise.
+func hookJobName(name string) string {
+	if len(name) <= 100 && job.ValidName(name) {
+		return name
+	}
+	return "(not a valid job name)"
+}
+
+// readHookBody reads a request body of at most MaxHookBody bytes. It answers 413 or 400,
+// and returns false, when it cannot.
+func readHookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxHookBody))
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			hookReply(w, HookResult{Code: 413, Status: "too large", Detail: fmt.Sprintf("the body is over %d bytes", MaxHookBody)})
+			return nil, false
+		}
+		hookReply(w, HookResult{Code: 400, Status: "bad request", Detail: err.Error()})
+		return nil, false
+	}
+	return raw, true
+}
+
+// hookRequest reads the event and the delivery ID of a request. It answers 400, and
+// returns false, when one of them fails CheckHookIDs. The check comes before the job
+// lookup, so its answer is the same for every job.
+func hookRequest(w http.ResponseWriter, r *http.Request, raw []byte, source string) (HookRequest, bool) {
+	req := HookRequest{Event: hookEvent(r), Delivery: hookDelivery(r), Data: raw, Source: source}
+	if err := CheckHookIDs(req.Event, req.Delivery); err != nil {
+		hookReply(w, HookResult{Code: 400, Status: "bad request", Detail: err.Error()})
+		return req, false
+	}
+	return req, true
+}
+
+// CheckHookIDs checks the event name and the delivery ID of a delivery: each is at most
+// maxHookID bytes of printable ASCII.
+func CheckHookIDs(event, delivery string) error {
+	for _, f := range []struct{ name, v string }{{"event", event}, {"delivery ID", delivery}} {
+		if len(f.v) > maxHookID {
+			return fmt.Errorf("the %s is over %d bytes", f.name, maxHookID)
+		}
+		for i := 0; i < len(f.v); i++ {
+			if c := f.v[i]; c < 0x20 || c > 0x7e {
+				return fmt.Errorf("the %s holds a byte that is not printable ASCII", f.name)
+			}
+		}
+	}
+	return nil
+}
+
+// hookRefuse answers 404, no sooner than hookRefusalFloor after start, so the time of a
+// refusal does not show which check refused the request.
+func hookRefuse(w http.ResponseWriter, start time.Time) {
+	if wait := hookRefusalFloor - time.Since(start); wait > 0 {
+		time.Sleep(wait)
+	}
+	hookReply(w, HookResult{Code: 404, Status: "not found"})
 }
 
 // fanResult is the answer of POST /hooks for one job.
@@ -123,18 +221,16 @@ type fanResult struct {
 // trigger.webhook and a gate. Deliver applies the job's filters. Every refusal of the
 // signature, and a daemon without webhooks.forward, get the 404 of the job route.
 func (d *Daemon) fanOut(w http.ResponseWriter, r *http.Request) {
-	notFound := func() { hookReply(w, HookResult{Code: 404, Status: "not found"}) }
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxHookBody))
-	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			hookReply(w, HookResult{Code: 413, Status: "too large", Detail: fmt.Sprintf("the body is over %d bytes", MaxHookBody)})
-			return
-		}
-		hookReply(w, HookResult{Code: 400, Status: "bad request", Detail: err.Error()})
+	start := time.Now()
+	notFound := func() { hookRefuse(w, start) }
+	raw, ok := readHookBody(w, r)
+	if !ok {
 		return
 	}
-	req := HookRequest{Event: hookEvent(r), Delivery: hookDelivery(r), Data: raw, Source: "forward"}
+	req, ok := hookRequest(w, r, raw, "forward")
+	if !ok {
+		return
+	}
 	if !d.forwardOn() {
 		d.logRejected("*", req, "webhooks.forward is not set")
 		notFound()
@@ -180,6 +276,7 @@ func (d *Daemon) fanOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Repo = entry.Repo
+	req.Signed = true
 	// The forwarder sends a ping when it connects. It marks the entry as connected and goes
 	// to no job.
 	if req.Event == "ping" {
@@ -301,7 +398,34 @@ func SignHook(secret string, body []byte) string {
 	return "sha256=" + hex.EncodeToString(m.Sum(nil))
 }
 
+// rejectLimit counts the rows of refused webhook requests in the current minute.
+type rejectLimit struct {
+	mu    sync.Mutex
+	start time.Time
+	n     int
+}
+
+// allow reports whether a refused request may write its row: at most maxRejectsPerMinute
+// rows a minute. first is true for the first request over the cap in a minute.
+func (l *rejectLimit) allow(now time.Time) (ok, first bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if now.Sub(l.start) >= time.Minute || now.Before(l.start) {
+		l.start, l.n = now, 0
+	}
+	l.n++
+	return l.n <= maxRejectsPerMinute, l.n == maxRejectsPerMinute+1
+}
+
+// logRejected writes the row of a refused webhook request, within the cap of rejectLimit.
 func (d *Daemon) logRejected(name string, req HookRequest, why string) {
+	ok, first := d.rejects.allow(time.Now())
+	if first {
+		d.logf("webhook: over %d refused requests in a minute; no more rows for them this minute", maxRejectsPerMinute)
+	}
+	if !ok {
+		return
+	}
 	d.Store.LogDelivery(store.Delivery{Job: name, Delivery: req.Delivery, Event: req.Event, Source: req.Source,
 		Status: store.DeliveryRejected, Detail: why, Code: 404})
 	d.events.publish("checks", name)
@@ -324,10 +448,25 @@ func (d *Daemon) Deliver(name string, req HookRequest) HookResult {
 		d.events.publish("checks", name)
 		return res
 	}
+	// A signed body that the job took counts once: a replay with a new delivery ID or a new
+	// event, which the signature does not cover, gets the first answer.
+	hash := ""
+	if req.Signed {
+		sum := sha256.Sum256(req.Data)
+		hash = hex.EncodeToString(sum[:])
+		if prev, ok := d.Store.DeliveryByBody(name, hash, store.Now().Add(-bodyReplayWindow)); ok {
+			res := HookResult{Code: prev.Code, Status: prev.Status, Detail: prev.Detail, Item: prev.Item, Delivery: req.Delivery, Duplicate: true}
+			d.Store.LogDelivery(store.Delivery{Job: name, Delivery: req.Delivery, Event: req.Event, Source: req.Source,
+				Status: store.DeliveryDuplicate, Detail: fmt.Sprintf("the same body as an earlier delivery, already %s", prev.Status),
+				Item: prev.Item, Code: prev.Code, Repo: req.Repo})
+			d.events.publish("checks", name)
+			return res
+		}
+	}
 	res := d.deliver(j, req)
 	res.Delivery = req.Delivery
 	row := store.Delivery{Job: name, Delivery: req.Delivery, Event: req.Event, Source: req.Source,
-		Status: res.Status, Detail: res.Detail, Item: res.Item, Code: res.Code, Repo: req.Repo}
+		Status: res.Status, Detail: res.Detail, Item: res.Item, Code: res.Code, Repo: req.Repo, BodyHash: hash}
 	if res.Status != store.DeliveryQueueFull && res.Status != store.DeliveryRejected {
 		row.Body = req.Data
 	}

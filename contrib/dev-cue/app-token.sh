@@ -76,9 +76,11 @@ sys.stdout.write(v if isinstance(v, str) else json.dumps(v))' "$1"
 }
 
 # call METHOD PATH [BODY]: prints the response body, or fails with GitHub's message.
+# The JWT reaches curl as a config line on stdin, so it is not in curl's argument list.
+# printf is a shell builtin, so it starts no process.
 call() {
-  out=$(/usr/bin/curl -sS --max-time 4 -X "$1" -w '\n%{http_code}' \
-    -H "Authorization: Bearer $jwt" -H 'Accept: application/vnd.github+json' \
+  out=$(printf 'header = "Authorization: Bearer %s"\n' "$jwt" | /usr/bin/curl -sS --config - --max-time 4 -X "$1" -w '\n%{http_code}' \
+    -H 'Accept: application/vnd.github+json' \
     -H 'X-GitHub-Api-Version: 2022-11-28' ${3:+-d "$3"} "$api$2") || fail "$1 $2: no answer from GitHub"
   code=${out##*
 }

@@ -20,7 +20,7 @@ For each item, by its ref (such as item:i4k2q):
 - Run "cue report needs-input <ref> \"<question>\"" when you need the user, then go on with the next item.
 If a cue report command fails, stop working on that item.
 A guard checks every tool call against this job's policy and refuses what is not allowed. Do not try to work around a refusal; report the item as failed instead.
-Write gh commands with an explicit --repo, and give each outbound command as a single command, not chained with others.`
+Write gh commands with an explicit --repo before the other flags, and give each outbound command as a single command, not chained with others, with each flag and its value as separate words.`
 
 const goldenContext = `You run inside cue, as run r1 of job j.
 Before anything else, run the Bash command: cue report probe
@@ -32,7 +32,7 @@ For each item, by its ref (such as item:i4k2q):
 - Run "cue report needs-input <ref> \"<question>\"" when you need the user, then go on with the next item.
 If a cue report command fails, stop working on that item.
 A guard checks every tool call against this job's policy and refuses what is not allowed. Do not try to work around a refusal; report the item as failed instead.
-Write gh commands with an explicit --repo, and give each outbound command as a single command, not chained with others.`
+Write gh commands with an explicit --repo before the other flags, and give each outbound command as a single command, not chained with others, with each flag and its value as separate words.`
 
 func TestSystemPromptGolden(t *testing.T) {
 	if got := SystemPrompt("r1", "j", "/in.json"); got != goldenPlain {
